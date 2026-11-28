@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from fugleramme import api, birdinfo, birdweather, fake
+from fugleramme import api, birdweather, fake
 from fugleramme.api import ApiSource
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.status import Status
@@ -146,13 +146,13 @@ def test_kiosk_uses_bird_markers_and_the_info_button_is_right_of_the_gear():
     html = (server.STATIC_DIR / "kiosk.html").read_text()
     assert 'id="settings-wrap"' in html
     assert 'id="bird-markers"' in html
-    assert 'inset: auto 0 0' in html
-    assert 'marker.dataset.width' in html
-    assert 'marker.dataset.height' in html
+    assert "inset: auto 0 0" in html
+    assert "marker.dataset.width" in html
+    assert "marker.dataset.height" in html
     assert 'marker.className = "bird-marker"' in html
-    assert 'bird-info-list' not in html
-    assert 'record.wikipedia_url' not in html
-    assert 'record.inaturalist_url' not in html
+    assert "bird-info-list" not in html
+    assert "record.wikipedia_url" not in html
+    assert "record.inaturalist_url" not in html
 
 
 def test_subjects_and_species_info_are_public(frame, monkeypatch):

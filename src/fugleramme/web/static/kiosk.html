@@ -51,14 +51,15 @@
   html:not(.awake) { cursor: none; }
   #settings-wrap {
     width: min(100%, 34rem); display: flex; flex-direction: row; justify-content: center; align-items: center;
-    gap: 0.35rem; pointer-events: auto;
+    flex-wrap: wrap; gap: 0.35rem; pointer-events: auto;
   }
   #mode-controls {
     display: none; align-items: center; gap: 0.25rem;
   }
-  #mode-controls.visible { display: flex; flex: 1 1 auto; }
+  #mode-controls.visible { display: flex; flex: 1 1 0; }
+  /* No min-width: one would let a button shrink below its longest word, which then spills out. */
   .mode-button {
-    height: 48px; min-width: 48px; padding: 0 0.55rem; border: 0; border-radius: 6px;
+    height: 48px; padding: 0 0.55rem; border: 0; border-radius: 6px;
     background: rgba(242, 237, 226, 0.92); color: #5c5a54;
     box-shadow: 0 0 3px rgba(92, 90, 84, 0.18);
     font: 0.75rem/1 system-ui, sans-serif; cursor: pointer;
@@ -70,7 +71,7 @@
     #settings, #bird-info-button { height: 44px; }
     #settings { width: 44px; flex-basis: 44px; }
     #bird-info-button { min-width: 44px; padding-inline: 0.45rem; }
-    .mode-button { height: 44px; min-width: 44px; padding-inline: 0.3rem; font-size: 0.68rem; }
+    .mode-button { height: 44px; padding-inline: 0.3rem; font-size: 0.68rem; }
   }
   .mode-button:focus-visible { outline: 2px solid #5c5a54; outline-offset: 2px; }
   #settings {
@@ -85,8 +86,10 @@
   }
   #bird-info-button.visible { display: block; }
   #bird-info-button.active { background: #5c5a54; color: #f2ede2; }
+  /* A line of its own above the buttons: in the row it squeezes them past their labels on a phone. */
   #bird-info-hint {
-    display: none; color: #5c5a54; font: 0.72rem/1.2 system-ui, sans-serif;
+    display: none; order: -1; flex-basis: 100%; text-align: center;
+    color: #5c5a54; font: 0.72rem/1.2 system-ui, sans-serif;
   }
   #bird-info-hint.visible { display: block; }
   #bird-markers {
@@ -135,7 +138,7 @@
     <button id="bird-info-button" type="button" aria-label="Species information" title="Species information">Info</button>
     <span id="bird-info-hint">Toca un paxaro para ver a súa información</span>
     <div id="mode-controls" aria-label="Page mode">
-      <button class="mode-button" type="button" data-mode="collage">Composición</button>
+      <button class="mode-button" type="button" data-mode="collage">Compo&shy;sición</button>
       <button class="mode-button" type="button" data-mode="latest">Último detectado</button>
       <button class="mode-button" type="button" data-mode="arrival">Última especie descoberta</button>
     </div>
@@ -243,31 +246,25 @@
       const scientific = document.createElement("div");
       scientific.textContent = record.scientific_name;
       const summary = document.createElement("p");
-      summary.textContent = record.summary_gl || record.description_gl || record.summary_es || record.description_es || record.summary || record.description;
+      summary.textContent = record.summary_gl || record.description_gl || record.summary_es || record.description_es || "Info non atopada, proba nos enlaces de abaixo.";
       birdInfoDetail.append(common, scientific, summary);
       if (record.conservation_status) {
         const status = document.createElement("p");
         status.textContent = "Estado de conservación: " + record.conservation_status;
         birdInfoDetail.append(status);
       }
-      if (record.source_url) {
+      const links = [[record.source_url, "Wiki"], [record.google_seo_url, "SEO/BirdLife"]].filter(([href]) => href);
+      if (links.length) {
         const sources = document.createElement("p");
-        const wikipedia = document.createElement("a");
-        wikipedia.href = record.source_url;
-        wikipedia.target = "_blank";
-        wikipedia.rel = "noopener";
-        wikipedia.textContent = "Wiki";
-        sources.append(wikipedia);
-        if (record.google_seo_url) {
-          const separator = document.createElement("span");
-          separator.textContent = " · ";
-          const seo = document.createElement("a");
-          seo.href = record.google_seo_url;
-          seo.target = "_blank";
-          seo.rel = "noopener";
-          seo.textContent = "SEO/BirdLife";
-          sources.append(separator, seo);
-        }
+        links.forEach(([href, label], index) => {
+          if (index) sources.append(" · ");
+          const link = document.createElement("a");
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = label;
+          sources.append(link);
+        });
         birdInfoDetail.append(sources);
       }
     } catch (error) {

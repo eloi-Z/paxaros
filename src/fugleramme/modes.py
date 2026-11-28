@@ -200,7 +200,11 @@ def _plate(ctx: Context, name: str | None, note: str = "", art: Path | None = No
 def _rarest(ctx: Context) -> str | None:
     """The least-heard species in the selected window, among the birds this style can draw."""
     keys = ctx.drawable()
-    counted = [(name, n) for name, n in ctx.source.species_since(ctx.lookback_hours) if normalize(name) in keys]
+    counted = [
+        (name, n)
+        for name, n in ctx.source.species_since(ctx.lookback_hours)
+        if normalize(name) in keys
+    ]
     if not counted:
         return None
     return min(counted, key=lambda pair: (pair[1], pair[0]))[0]

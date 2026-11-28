@@ -1,8 +1,9 @@
-"""Cached English species information for birds recorded in Spain.
+"""Cached species information for birds recorded in Spain.
 
 The iNaturalist taxa API supplies the scientific name, English name,
-conservation status and Wikipedia link. Wikipedia supplies the short English
-summary. Files are cached per scientific name under detector/data/species-info.
+conservation status and English Wikipedia link. That article's language links
+lead to the Galician article, or the Spanish one, which supplies the summary.
+Files are cached per scientific name under detector/data/species-info.
 """
 
 from __future__ import annotations
@@ -20,12 +21,14 @@ log = logging.getLogger(__name__)
 
 SPAIN_PLACE_ID = 6774
 INATURALIST = "https://api.inaturalist.org/v1"
-WIKIPEDIA = "https://en.wikipedia.org/api/rest_v1/page/summary"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 GALICIAN_WIKIPEDIA = "https://gl.wikipedia.org/api/rest_v1/page/summary"
 SPANISH_WIKIPEDIA = "https://es.wikipedia.org/api/rest_v1/page/summary"
 USER_AGENT = "Paxaros-do-xardin/1.0"
 TIMEOUT = 10
+# Bumped when a lookup fix changes what a record should hold, so records
+# cached by the old lookup are fetched again.
+CACHE_VERSION = 2
 
 
 def key_for(scientific_name: str, spanish_name: str = "") -> str:
@@ -39,20 +42,27 @@ def _request(url: str) -> dict[str, Any]:
         return json.loads(response.read().decode())
 
 
-def _galician_article(wikipedia_url: str, scientific_name: str, common_name: str) -> dict[str, str]:
-    """Find the Galician Wikipedia page linked from the English article."""
+def _galician_article(wikipedia_url: str, common_name: str) -> dict[str, str]:
+    """Find the Galician, else Spanish, Wikipedia page linked from the English article.
+
+    No search fallback: a search matches family and genus pages too, and a
+    wrong summary is worse than none."""
     title = urllib.parse.unquote(wikipedia_url.rsplit("/", 1)[-1]).replace("_", " ")
     for candidate in (title, common_name):
         if not candidate:
             continue
-        query = urllib.parse.urlencode({
-            "action": "query",
-            "titles": candidate,
-            "prop": "langlinks",
-            "lllang": "gl|es",
-            "format": "json",
-            "formatversion": "2",
-        })
+        # lllang takes a single language, so ask for every link and pick.
+        query = urllib.parse.urlencode(
+            {
+                "action": "query",
+                "titles": candidate,
+                "prop": "langlinks",
+                "lllimit": "max",
+                "redirects": "1",
+                "format": "json",
+                "formatversion": "2",
+            }
+        )
         try:
             payload = _request(f"{WIKIPEDIA_API}?{query}")
             pages = payload.get("query", {}).get("pages", [])
@@ -65,22 +75,6 @@ def _galician_article(wikipedia_url: str, scientific_name: str, common_name: str
                 return _fetch_regional_article("es", linked)
         except (OSError, urllib.error.URLError, json.JSONDecodeError):
             pass
-
-    try:
-        query = urllib.parse.urlencode({
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": scientific_name,
-            "gsrlimit": "5",
-            "format": "json",
-            "formatversion": "2",
-        })
-        payload = _request(f"https://gl.wikipedia.org/w/api.php?{query}")
-        pages = payload.get("query", {}).get("pages", [])
-        if pages:
-            return _fetch_regional_article("gl", str(pages[0].get("title") or ""))
-    except (OSError, urllib.error.URLError, json.JSONDecodeError):
-        pass
     return {}
 
 
@@ -126,7 +120,9 @@ def fetch(scientific_name: str, spanish_name: str = "") -> dict[str, Any] | None
     if not name:
         return None
 
-    query = urllib.parse.urlencode({"q": name, "rank": "species", "place_id": SPAIN_PLACE_ID, "per_page": 5})
+    query = urllib.parse.urlencode(
+        {"q": name, "rank": "species", "place_id": SPAIN_PLACE_ID, "per_page": 5}
+    )
     taxa = _request(f"{INATURALIST}/taxa?{query}").get("results", [])
     taxon = next(
         (row for row in taxa if str(row.get("name", "")).lower() == name.lower()),
@@ -145,26 +141,14 @@ def fetch(scientific_name: str, spanish_name: str = "") -> dict[str, Any] | None
             log.warning("iNaturalist taxon details unavailable for %s", name)
 
     wikipedia_url = str(taxon.get("wikipedia_url") or "")
-    summary = ""
-    description = ""
-    if wikipedia_url:
-        page = urllib.parse.unquote(wikipedia_url.rsplit("/", 1)[-1])
-        try:
-            article = _request(f"{WIKIPEDIA}/{urllib.parse.quote(page, safe='')}")
-            summary = str(article.get("extract") or "")
-            description = str(article.get("description") or "")
-        except (OSError, urllib.error.URLError, json.JSONDecodeError):
-            log.warning("Wikipedia summary unavailable for %s", name)
-
     common_name = str(taxon.get("preferred_common_name") or "")
-    galician = _galician_article(wikipedia_url, name, common_name)
+    galician = _galician_article(wikipedia_url, common_name)
     statuses = taxon.get("conservation_statuses", [])
     conservation, conservation_url = _iucn_status(statuses if isinstance(statuses, list) else [])
     return {
+        "cache_version": CACHE_VERSION,
         "scientific_name": taxon.get("name", name),
-        "common_name": taxon.get("preferred_common_name") or "",
-        "description": description,
-        "summary": summary,
+        "common_name": common_name,
         "conservation_status": conservation,
         "conservation_url": conservation_url,
         "sources": ["iNaturalist Taxa", "Wikipedia"],
@@ -181,7 +165,7 @@ def lookup(scientific_name: str, cache_dir: Path, spanish_name: str = "") -> dic
     path = cache_dir / f"{key_for(scientific_name, spanish_name)}.json"
     try:
         record = json.loads(path.read_text())
-        if isinstance(record, dict) and "source_url" in record:
+        if isinstance(record, dict) and record.get("cache_version") == CACHE_VERSION:
             return record
     except (OSError, json.JSONDecodeError):
         pass
