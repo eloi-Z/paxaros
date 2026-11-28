@@ -355,7 +355,7 @@ wheels = [
 
 [[package]]
 name = "fugleramme"
-version = "0.32.10"
+version = "0.33.3"
 source = { editable = "." }
 dependencies = [
     { name = "babel" },
