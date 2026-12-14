@@ -72,8 +72,10 @@ def test_the_detector_tab_counts_every_bird_heard_without_art(tmp_path, source):
 
 def test_every_asset_the_page_links_is_one_the_server_serves(tmp_path, source):
     linked = set(re.findall(r'(?:href|src)="(/[^"?]*)', _page(tmp_path, source())))
-    assert linked == {"/", "/admin.css", "/admin.js", "/favicon.png"}
-    assert linked <= set(server.FILES)
+    windows = {f"/{name}.png" for name in server.WINDOW_PAGES}
+    assert linked - windows == {"/", "/admin.css", "/admin.js", "/favicon.png", "/collage.png"}
+    assert windows <= linked
+    assert linked - windows - {"/collage.png"} <= set(server.FILES)
 
 
 def test_the_config_blob_carries_everything_admin_js_reads(tmp_path, source):

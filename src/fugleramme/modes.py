@@ -476,7 +476,10 @@ def setup_screen(
     return Image.merge("LA", (Image.new("L", size, 0), ImageOps.invert(page)))
 
 
-_cache: tuple[tuple, bytes] | None = None
+# More than one page: the kiosk and the fixed-window pages are polled side by side,
+# and a single entry would have each evict the other on every request.
+_cache: dict[tuple, bytes] = {}
+_CACHE_MAX = 8
 _cache_lock = threading.Lock()
 
 
@@ -484,12 +487,14 @@ def png_bytes(ctx: Context) -> bytes:
     """The current page as PNG, for the HTTP endpoints. The lock is held across
     the render so concurrent kiosk requests wait for one render instead of each
     doing their own."""
-    global _cache
     with _cache_lock:
         key = state_key(ctx)
-        if _cache is not None and _cache[0] == key:
-            return _cache[1]
+        hit = _cache.get(key)
+        if hit is not None:
+            return hit
         buffer = io.BytesIO()
         render(ctx).save(buffer, format="PNG")
-        _cache = (key, buffer.getvalue())
-        return _cache[1]
+        if len(_cache) >= _CACHE_MAX:
+            _cache.clear()
+        _cache[key] = buffer.getvalue()
+        return _cache[key]

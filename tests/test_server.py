@@ -546,6 +546,9 @@ def test_every_route_is_either_the_kiosk_or_behind_the_password(tmp_path, source
         "/favicon.png",
         "/manifest.webmanifest",
         "/collage.png",
+        "/lastday.png",
+        "/last3days.png",
+        "/lastweek.png",
         "/frame.e6",
         "/frame.png",
         "/state",
@@ -1073,3 +1076,12 @@ def test_a_margin_test_paints_the_kiosk_and_moves_its_token(frame):
     page = Image.open(io.BytesIO(_fetch(frame + "/collage.png")[2])).convert("RGB")
     assert page.getpixel((5, 5)) == (0, 0, 0)
     assert page.getpixel((page.width // 2, page.height // 2)) != (0, 0, 0)
+
+
+def test_the_window_pages_render_whatever_mode_is_saved(tmp_path, source):
+    store = SettingsStore(tmp_path / SETTINGS, Settings(mode="latest", lookback_hours=1))
+    for base in _serve(tmp_path, source(count=40, seed=0), store=store):
+        for name in server.WINDOW_PAGES:
+            status, _, body = _fetch(f"{base}/{name}.png")
+            assert status == 200
+            assert body.startswith(b"\x89PNG")
