@@ -12,6 +12,8 @@ Never opened a PR before? [First Contributions](https://github.com/firstcontribu
 
 The one thing worth asking about first is a big feature or change - start it in Discussions so you don't spend a weekend on something that's already half-designed or deliberately out of scope.
 
+Everyone taking part in the project agrees to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Running it without a Pi
 
 Everything except the panel, the buttons and the mic runs on a workstation:
@@ -70,6 +72,8 @@ The type decides what the next release bumps:
 | `fix`, `perf` | patch |
 | anything else (e.g. `docs`) | none |
 
+A major is never bumped by a commit. I cut those by hand.
+
 PRs are squashed, so the title is the message that counts.
 
 **Artwork is `chore`, not `fix`** - `chore(assets): add Sturnus unicolor`. A new
@@ -87,6 +91,7 @@ Retouching uses conventional tools - masking, levels, cloning the plate's own st
 | Rebuilding a twig hidden behind a foot from the plate's own strokes | Filling in behind a removed bird |
 | A mask from SAM or rembg | Upscaling with Topaz or Real-ESRGAN |
 | A masked generative fill over a small hole, disclosed | Redrawing texture or feathers |
+| Removing background, plants or another species | Adding anything the plate didn't have |
 
 **A bird missing from `classic`** is the usual one - [Species coverage](https://arnegiacomo.dev/fugleramme/species/) shows the current coverage. Check the [open PRs](https://github.com/arnegiacomo/fugleramme/pulls) first, in case someone is already cutting it. Then cut it and open a PR. If
 you'd rather point at a plate than cut it yourself, open a
@@ -103,7 +108,7 @@ whether the licensing is A-ok, the illustration looks good and fits the styles, 
 
 The rest is mechanical. `assets/artwork/custom/README.md` covers the file
 itself: a transparent WebP or PNG, named for the scientific name exactly as BirdNET-Go
-emits it (`assets/birdnet_labels_v2.4.txt`), with `-2`, `-3` for more of the
+emits it (`assets/bird_labels.txt`), with `-2`, `-3` for more of the
 same bird. A name that isn't an existing label fails the test suite.
 
 After cutting a bird, use the artwork tool to add it as an asset:
@@ -137,6 +142,10 @@ Then, for the style folder it lands in:
 - **The folder's `manifest.json` names each file's source and links its
   plate** (`"bird.webp": {"source": "gould", "url": ...}`). A new file means a
   new entry.
+- **A bird's manifest entry also names its `pose`** (`"pose": "branch"`, or
+  `ground`, `flight`, `water`): what the bird is standing on. `add_bird` asks
+  for it - the test suite fails a bird without one. See
+  [Set the pose](docs/adding-artwork.md#set-the-pose).
 - **`ATTRIBUTION.md` gives each person one entry and one manifest key**
   (``Manifest key: `gould`.``), naming their works and each work's terms. A new
   person means a new entry - the test suite fails a manifest key no entry names.

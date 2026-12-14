@@ -15,6 +15,7 @@ from fugleramme.names import (
     drawable_keys,
     image_for,
     origin_of,
+    perch_regions,
     perches_for,
     resolve,
     source_of,
@@ -107,12 +108,37 @@ def test_variants_merge_both_spellings_when_each_has_artwork(tmp_path):
         ]
 
 
+def test_variants_reach_back_to_each_older_spelling(tmp_path):
+    # The blue crane has two: v2.4's label, and a spelling since corrected.
+    _make(tmp_path, "classic", "anthropoides-paradiseus", "grus-paradisea")
+    assert [p.stem for p in variants_for("Grus paradiseus", tmp_path, "classic")] == [
+        "anthropoides-paradiseus",
+        "grus-paradisea",
+    ]
+
+
 def test_drawable_keys_name_a_reclassified_bird_once(tmp_path):
     """One bird, one key - whichever spelling it is filed under. The non-windowed
     modes match against this one listing, and both spellings in it would let a
     station that has heard the bird under each draw it twice."""
     _make(tmp_path, "classic", "corvus-monedula", "turdus-merula")
     assert drawable_keys(tmp_path, "classic") == {"coloeus-monedula", "turdus-merula"}
+
+
+def test_a_kept_listing_is_read_again_when_the_folder_changes(tmp_path):
+    _make(tmp_path, "classic", "turdus-merula")
+    birds = tmp_path / "classic" / BIRDS
+    os.utime(birds, (0, 1))  # long settled, so the listing is kept
+    assert drawable_keys(tmp_path, "classic") is drawable_keys(tmp_path, "classic")
+
+    _make(tmp_path, "classic", "corvus-corax", "corvus-corax-2")
+    assert drawable_keys(tmp_path, "classic") == {"turdus-merula", "corvus-corax"}
+    assert len(variants_for("Corvus corax", tmp_path, "classic")) == 2
+
+    os.utime(birds, (0, 2))
+    assert drawable_keys(tmp_path, "classic") is drawable_keys(tmp_path, "classic")
+    (birds / "turdus-merula.png").unlink()
+    assert drawable_keys(tmp_path, "classic") == {"corvus-corax"}
 
 
 def test_image_for_is_none_when_the_active_style_has_nothing(tmp_path):
@@ -259,3 +285,28 @@ def test_a_broken_manifest_is_not_fatal(tmp_path):
     _make(tmp_path, "classic", "turdus-merula")
     (tmp_path / "classic" / MANIFEST).write_text("{ not json")
     assert source_of(tmp_path / "classic" / BIRDS / "turdus-merula.png") == ""
+
+
+def test_perches_filter_by_region_with_fallback(tmp_path):
+    _make(tmp_path, "classic", "turdus-merula")
+    perches = tmp_path / "classic" / PERCHES
+    perches.mkdir()
+    (perches / "birch.png").write_bytes(b"x")
+    (perches / "banksia.png").write_bytes(b"x")
+    _manifest(
+        tmp_path,
+        "classic",
+        {
+            "perches/birch.png": {"source": "michaux", "region": "europe"},
+            "perches/banksia.png": {"source": "curtis", "region": "oceania"},
+        },
+    )
+    assert [p.name for p in perches_for(tmp_path, "classic", ["oceania"])] == ["banksia.png"]
+    both = perches_for(tmp_path, "classic", ["europe", "oceania"])
+    assert both == perches_for(tmp_path, "classic")
+    # Regions with no perch here draw them all rather than nothing.
+    assert perches_for(tmp_path, "classic", ["africa"]) == perches_for(tmp_path, "classic")
+    assert perch_regions(tmp_path, "classic") == [
+        ("europe", "Europe", 1),
+        ("oceania", "Oceania", 1),
+    ]

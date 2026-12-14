@@ -33,14 +33,38 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
+from collections import Counter
+from collections.abc import Collection
 from pathlib import Path
 
 from .config import REPO_ROOT
 
 BIRDS = "birds"
 PERCHES = "perches"
-MANIFEST = "manifest.json"  # a style's record: "<file>.webp" -> {"source", "url"}
+MANIFEST = "manifest.json"  # "<file>.webp" -> {"source", "url"}, plus "pose" or "region"
 ALIASES = REPO_ROOT / "assets" / "birdnet_aliases.json"
+
+# Where a perch's plant is native, as its manifest "region" names it (#433), in
+# the order the admin lists them.
+PERCH_REGIONS: dict[str, str] = {
+    "europe": "Europe",
+    "asia": "Asia",
+    "north-america": "North America",
+    "central-south-america": "Central & South America",
+    "africa": "Africa",
+    "oceania": "Oceania",
+}
+
+# What a bird's plate has drawn under it, as its manifest "pose" names it (#437):
+# the lowest thing on the plate, and what to look for. Recorded for every shipped
+# bird and read by nothing in the frame yet.
+POSES: dict[str, str] = {
+    "branch": "twig, reed, trunk, stump, post",
+    "ground": "turf, shore, mud, rock, shallows",
+    "flight": "in the air, nothing under it",
+    "water": "swimming, body on the water",
+}
 
 # Preference order. Anything added must be a format PIL opens and `dither` can quantize.
 SUFFIXES = (".webp", ".png")
@@ -71,8 +95,11 @@ def _aliases() -> dict[str, str]:
 
 _CURRENT_NAME = _aliases()
 _CURRENT_KEY = {legacy: _shape(name) for legacy, name in _CURRENT_NAME.items()}
-# No current name has two legacy ones, so a plain inversion is the whole reverse.
-_LEGACY_KEY = {current: legacy for legacy, current in _CURRENT_KEY.items()}
+# A current name can have more than one legacy spelling.
+_LEGACY_KEYS = {
+    current: tuple(legacy for legacy, key in _CURRENT_KEY.items() if key == current)
+    for current in set(_CURRENT_KEY.values())
+}
 
 
 def normalize(scientific_name: str) -> str:
@@ -91,27 +118,48 @@ def canonical(scientific_name: str) -> str:
 
 def artwork_keys(scientific_name: str) -> tuple[str, ...]:
     """Filename keys to look for a species' artwork under: the current name, then
-    the label BirdNET still uses.
+    each older one, the label BirdNET still uses among them.
 
     Shipped plates only ever use the first - `tests/test_artwork_names.py`
-    rejects the second, so the two namesets cannot drift apart again. The label's
+    rejects the rest, so the two namesets cannot drift apart again. The label's
     spelling is read for the sake of a style curated by hand, which no test of
     ours ever sees: someone who filed a jackdaw as "corvus-monedula.png" should
     not have it silently vanish from the glass on an update.
     """
     key = normalize(scientific_name)
-    legacy = _LEGACY_KEY.get(key)
-    return (key, legacy) if legacy else (key,)
+    return (key, *_LEGACY_KEYS.get(key, ()))
 
 
-def _by_stem(folder: Path, pattern: str = "*") -> dict[str, Path]:
-    """Matching artwork keyed on stem. One entry per stem: a folder holding both
-    formats for a bird would otherwise draw it twice and hold it as two variants."""
+_NUMBERED = re.compile(r"-\d+$")
+# Seconds. A folder changed more recently can change again inside its timestamp's grain
+# (4 ms on the Pi's ext4, 2 s on FAT), so its listing is not kept yet.
+_SETTLED = 3
+_listings: dict[Path, tuple[int, dict[str, Path], set[str]]] = {}
+
+
+def _listing(folder: Path) -> tuple[dict[str, Path], set[str]]:
+    """A folder's artwork keyed on stem, and the species keys those stems make.
+    One entry per stem: a folder holding both formats for a bird would otherwise
+    draw it twice and hold it as two variants.
+
+    Kept until the folder's mtime moves, which adding, removing or renaming a
+    file does: the loop and every open kiosk ask several times every 5 seconds,
+    and a shipped style is 1,400 files. Callers share both, so must not change them."""
+    try:
+        stat = folder.stat()
+    except OSError:
+        return {}, set()
+    cached = _listings.get(folder)
+    if cached is not None and cached[0] == stat.st_mtime_ns:
+        return cached[1], cached[2]
     found: dict[str, Path] = {}
     for suffix in reversed(SUFFIXES):  # preferred last: it overwrites the rest
-        for path in folder.glob(f"{pattern}{suffix}"):
+        for path in folder.glob(f"*{suffix}"):
             found[path.stem] = path
-    return found
+    keys = {normalize(_NUMBERED.sub("", stem)) for stem in found}
+    if time.time() - stat.st_mtime > _SETTLED:
+        _listings[folder] = (stat.st_mtime_ns, found, keys)
+    return found, keys
 
 
 def _artwork(folder: Path, stem: str) -> Path | None:
@@ -122,13 +170,7 @@ def _artwork(folder: Path, stem: str) -> Path | None:
 def artwork_in(folder: Path) -> list[Path]:
     """Every drawable file in a folder, one per stem, sorted. The curation tools
     list a style through this so they cannot disagree with the frame."""
-    return sorted(_by_stem(folder).values())
-
-
-def _holds_artwork(folder: Path) -> bool:
-    """Whether anything drawable is in here. Short-circuits, since
-    `available_styles` runs on every admin load and a shipped style is 800 files."""
-    return any(next(folder.glob(f"*{s}"), None) is not None for s in SUFFIXES)
+    return sorted(_listing(folder)[0].values())
 
 
 def available_styles(images_dir: Path) -> list[str]:
@@ -139,9 +181,7 @@ def available_styles(images_dir: Path) -> list[str]:
     frame when selected. Perches alone do not count - there would be no birds.
     """
     try:
-        return sorted(
-            d.name for d in images_dir.iterdir() if d.is_dir() and _holds_artwork(d / BIRDS)
-        )
+        return sorted(d.name for d in images_dir.iterdir() if d.is_dir() and _listing(d / BIRDS)[0])
     except OSError:
         return []
 
@@ -159,7 +199,7 @@ def resolve(requested: str, images_dir: Path) -> str:
 def variants_for(scientific_name: str, images_dir: Path, style: str) -> list[Path]:
     """Every image the style keeps for a name: "<key>" plus its "<key>-N", under
     each of `artwork_keys` in turn. Shipped artwork answers to the first; the
-    second only ever finds a hand-curated file (see `artwork_keys`), and finding
+    rest only ever find a hand-curated file (see `artwork_keys`), and finding
     one must not hide the plates filed under the current name.
 
     Numbered-only matching keeps a species key (e.g. tetrao-urogallus) from
@@ -173,27 +213,20 @@ def variants_for(scientific_name: str, images_dir: Path, style: str) -> list[Pat
         numbered = re.compile(rf"{re.escape(key)}-(\d+)")
         base = [path] if (path := _artwork(folder, key)) else []
         rest = [
-            (m, p)
-            for stem, p in _by_stem(folder, f"{key}-*").items()
-            if (m := numbered.fullmatch(stem))
+            (m, p) for stem, p in _listing(folder)[0].items() if (m := numbered.fullmatch(stem))
         ]
         variants += base + [p for _m, p in sorted(rest, key=lambda mp: int(mp[0].group(1)))]
     return variants
-
-
-_NUMBERED = re.compile(r"-\d+$")
 
 
 def drawable_keys(images_dir: Path, style: str) -> set[str]:
     """Every species key the style can draw, from one directory listing.
 
     The plate modes ask this of the whole life list on every poll, and
-    variants_for costs a glob per species - a hundred of them several times a
-    minute is real work on an SD card.
+    variants_for costs a file lookup and a search of the listing per species - a
+    hundred of them several times a minute is real work on an SD card.
     """
-    if not style:
-        return set()
-    return {normalize(_NUMBERED.sub("", stem)) for stem in _by_stem(images_dir / style / BIRDS)}
+    return _listing(images_dir / style / BIRDS)[1] if style else set()
 
 
 def image_for(scientific_name: str, images_dir: Path, style: str, day: int) -> Path | None:
@@ -211,11 +244,22 @@ def image_for(scientific_name: str, images_dir: Path, style: str, day: int) -> P
     return variants[int.from_bytes(seed) % len(variants)]
 
 
-def perches_for(images_dir: Path, style: str) -> list[Path]:
+def perches_for(images_dir: Path, style: str, regions: Collection[str] = ()) -> list[Path]:
     """The style's bare branches, drawn when nothing has been heard. Style-scoped
     like the birds: a perch is drawn in the same hand as the birds it stands in
-    for, so a style without any draws none rather than borrowing another's."""
-    return artwork_in(images_dir / style / PERCHES) if style else []
+    for, so a style without any draws none rather than borrowing another's.
+
+    Regions keep the perches native to them. None, or ones with no perch in
+    this style, draw them all rather than nothing."""
+    perches = artwork_in(images_dir / style / PERCHES) if style else []
+    native = [p for p in perches if region_of(p) in regions]
+    return native or perches
+
+
+def perch_regions(images_dir: Path, style: str) -> list[tuple[str, str, int]]:
+    """The regions with at least one perch in the style: label and perch count."""
+    tagged = Counter(region_of(p) for p in perches_for(images_dir, style))
+    return [(r, label, tagged[r]) for r, label in PERCH_REGIONS.items() if r in tagged]
 
 
 _manifests: dict[Path, tuple[float, dict[str, dict[str, str]]]] = {}
@@ -274,3 +318,8 @@ def origin_of(path: Path) -> str:
     when the manifest has none. Not every plate has one: a scan with no page to
     point at, or a file added by hand, keeps its work without a link."""
     return record_of(path).get("url", "")
+
+
+def region_of(path: Path) -> str:
+    """The region a perch is native to, or "" when it names none."""
+    return record_of(path).get("region", "")

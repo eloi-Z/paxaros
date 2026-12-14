@@ -28,7 +28,7 @@ from fugleramme.languages import (
 )
 from fugleramme.settings import Settings, SettingsStore
 from fugleramme.source import BIRDNET_GO, BIRDWEATHER
-from fugleramme.web.admin import _language_select
+from fugleramme.web.admin import _language_options
 
 NB = "nb"  # the fake's own dictionary code
 # Before any detector answers, and after one that only answered, with STATION
@@ -198,13 +198,9 @@ def test_a_language_birdnet_go_is_not_serving_stays_selectable():
     # A stopped container must not silently reset the frame's saved language.
     offered = [(SCIENTIFIC, "Scientific")]
 
-    assert 'value="nb" selected>nb (unavailable)' in _language_select(
-        "primary_language", offered, "nb"
-    )
-    assert 'value=""' not in _language_select("primary_language", offered, SCIENTIFIC)
-    assert '<option value="" selected>None' in _language_select(
-        "secondary_language", offered, NONE, optional=True
-    )
+    assert ("nb", "nb (unavailable)") in _language_options(offered, "nb")
+    assert NONE not in dict(_language_options(offered, SCIENTIFIC))
+    assert (NONE, "None") in _language_options(offered, NONE, optional=True)
 
 
 def test_names_come_through_the_detectors_own_session(detector, tmp_path):
@@ -565,6 +561,63 @@ def test_an_unchanged_station_language_is_not_rewritten(monkeypatch, tmp_path):
     assert written == ["station.json", "station.json"]
 
 
+def _asked(monkeypatch) -> list[str]:
+    """Every path asked of the detector from here on."""
+    asked: list[str] = []
+    request = languages._request
+
+    def counted(path, method="GET", headers=None):
+        asked.append(path)
+        return request(path, method, headers)
+
+    monkeypatch.setattr(languages, "_request", counted)
+    return asked
+
+
+def _names_asked(seconds_ago: float) -> None:
+    station, _when = languages._station_asked
+    languages._station_asked = (station, time.monotonic() - seconds_ago)
+
+
+def test_the_station_names_stand_while_the_language_does(monkeypatch, tmp_path):
+    """/species/all is over 100 KB and has no ETag: asked every _STATION_TTL it
+    was most of a metered link's traffic, for names that almost never change."""
+    _station_api(monkeypatch)
+    dictionary(STATION, tmp_path)
+    asked = _asked(monkeypatch)
+
+    _expire_station()
+    assert dictionary(STATION, tmp_path)[0]["Parus major"] == "Rasvatihane"
+    assert asked == ["/settings/birdnet"]
+
+
+def test_the_station_names_are_asked_for_again_after_a_day(monkeypatch, tmp_path):
+    _station_api(monkeypatch)
+    dictionary(STATION, tmp_path)
+    asked = _asked(monkeypatch)
+
+    _names_asked(languages._STATION_NAMES_TTL)
+    _expire_station()
+    dictionary(STATION, tmp_path)
+    assert "/species/all" in asked
+
+
+def test_without_the_password_the_station_names_are_asked_for_hourly(monkeypatch, tmp_path):
+    """The locale is refused, so a changed one cannot be seen."""
+    _station_api(monkeypatch, gated=True)
+    dictionary(STATION, tmp_path)
+    asked = _asked(monkeypatch)
+
+    _expire_station()
+    dictionary(STATION, tmp_path)
+    assert "/species/all" not in asked
+
+    _names_asked(languages._STATION_BLIND_TTL)
+    _expire_station()
+    dictionary(STATION, tmp_path)
+    assert "/species/all" in asked
+
+
 def test_the_fake_serves_its_own_species_language(detector, tmp_path):
     url, _httpd = detector()
     languages.use(ApiSource(url))
@@ -574,8 +627,8 @@ def test_the_fake_serves_its_own_species_language(detector, tmp_path):
 
 
 def test_an_unoffered_station_language_keeps_its_name():
-    select = _language_select("primary_language", [(SCIENTIFIC, "Scientific")], STATION)
-    assert f"{STATION_NAME} (unavailable)" in select
+    options = _language_options([(SCIENTIFIC, "Scientific")], STATION)
+    assert (STATION, f"{STATION_NAME} (unavailable)") in options
 
 
 # -- BirdWeather ------------------------------------------------------------------

@@ -10,6 +10,7 @@ on:
       - .github/workflows/docs.yml
       - assets/artwork/**  # the badge counts and the species list
       - assets/birdnet_*  # the species list
+      - assets/bird_labels.txt
   # Build on the PR too, so a broken link fails before it is deployed.
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - .github/workflows/docs.yml
       - assets/artwork/**  # the badge counts and the species list
       - assets/birdnet_*  # the species list
+      - assets/bird_labels.txt
   workflow_dispatch:
 
 permissions:
@@ -33,11 +35,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       # --strict fails the build on broken internal links.
       - run: uv run --group docs mkdocs build --strict
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -50,4 +52,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

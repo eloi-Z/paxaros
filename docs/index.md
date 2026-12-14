@@ -22,7 +22,7 @@ same machine or elsewhere. No mic? It can use a public
 > around the world in the [Showcase](showcase.md).
 
 The birds are cut-outs from historic, public-domain natural-history drawings,
-hand-curated for this project - nearly 1200 of them across over 650 species.
+hand-curated for this project - over 1500 of them across over 900 species.
 Each detected species is matched to its illustration and packed onto a textured paper page - larger birds toward the centre, sized by real body mass.
 
 For more display options see [Display](display.md) and [Frame](frame.md), and for TVs, HDMI and desktops [Screens](screens.md).
@@ -38,6 +38,7 @@ Bug reports and suggestions are very welcome on
 - **[Mounting](mounting.md)** - mounting the panel and the Pi in an IKEA frame
 - **[Install](install.md)** - from a blank SD card to a running frame
 - **[Wi-Fi](wifi.md)** - connecting the frame to Wi-Fi
+- **[Giving it as a gift](gift.md)** - a custom picture on the panel, and getting the frame ready for its new owner
 - **[Configuring BirdNET-Go](birdnetgo-config.md)** - the mic, your location, and
   avoiding incorrect detections
 - **[Display](display.md)** - modes, settings and names

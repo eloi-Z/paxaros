@@ -34,6 +34,7 @@ import socket
 import threading
 import time
 from dataclasses import replace
+from datetime import datetime
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,13 +44,13 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from .. import __version__, birdinfo, buttons, e6, modes, updates, wifi
 from ..languages import dictionary, namer
 from ..panel import Panel, resolution_of, to_glass
-from ..render.fonts import cut
+from ..render.fonts import FONTS_DIR, TITLE_CUT
 from ..render.page import banded
 from ..render.paper import paper_tile
 from ..settings import Settings, SettingsStore, merged
 from ..source import Source, Unavailable
 from ..status import MAT_TEST_SECONDS, Frame, MatTest, Status, under_test
-from . import LOGIN, LOGOUT, STATIC_DIR, admin, portal
+from . import BASE_PATH, LOGIN, LOGOUT, STATIC_DIR, admin, portal
 
 log = logging.getLogger(__name__)
 
@@ -94,21 +95,25 @@ MAX_BODY = 1024 * 1024  # what BirdNET-Go's API takes; a settings form is bytes
 FILES = {
     "/": ("kiosk.html", HTML),
     "/index.html": ("kiosk.html", HTML),
+    "/plain": ("plain.html", HTML),
     "/admin.css": ("admin.css", "text/css; charset=utf-8"),
-    "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
     # What a phone or tablet saves to its home screen. iOS asks for the touch icon
     # at the root even on a page that does not link it.
     "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/favicon.png": ("favicon.png", "image/png"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+} | {  # the admin's script, a module per section
+    f"/admin/{js.name}": (f"admin/{js.name}", "text/javascript; charset=utf-8")
+    for js in sorted((STATIC_DIR / "admin").glob("*.js"))
 }
 
 
+@functools.cache
 def _title_font() -> bytes:
     """The title face of the portal and the admin: Cormorant Garamond, the plates'
     engraved display italic, cut to the one word it sets."""
-    return cut("cormorant", portal.TITLE)
+    return (FONTS_DIR / TITLE_CUT).read_bytes()
 
 
 @functools.cache
@@ -116,6 +121,14 @@ def paper_png() -> bytes:
     buffer = io.BytesIO()
     paper_tile().save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+@functools.lru_cache(maxsize=2)
+def _etag(body: bytes) -> str:
+    """A body's ETag, kept for the last two sent. The page is megabytes and is asked for
+    again unchanged, and bytes remember their own hash, so the same object costs no pass
+    over it."""
+    return f'"{hashlib.md5(body).hexdigest()}"'
 
 
 def _key(settings: Settings) -> bytes:
@@ -150,7 +163,7 @@ def _retry_after(status: int) -> dict[str, str] | None:
 def _set_cookie(value: str, seconds: int) -> str:
     # No Secure: the frame is http://<pi>:8080 and the flag would drop the cookie
     # on every LAN install. Lax keeps it off another site's cross-site POST.
-    return f"{COOKIE}={value}; Max-Age={seconds}; Path=/; HttpOnly; SameSite=Lax"
+    return f"{COOKIE}={value}; Max-Age={seconds}; Path={BASE_PATH or '/'}; HttpOnly; SameSite=Lax"
 
 
 def _banded_png(ctx: modes.Context) -> bytes:
@@ -209,6 +222,22 @@ def make_handler(
         # a served page is not mistaken for the detector having come back.
         degraded = False
 
+        def parse_request(self):
+            """Takes the base path off the request, so a proxy need not."""
+            if not super().parse_request():
+                return False
+            if not BASE_PATH:
+                return True
+            if self.path.split("?", 1)[0] == BASE_PATH:
+                self.send_response(308)
+                self.send_header("Location", BASE_PATH + "/" + self.path[len(BASE_PATH) :])
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+            if self.path.startswith(BASE_PATH + "/"):
+                self.path = self.path[len(BASE_PATH) :]
+            return True
+
         def log_message(self, fmt, *args):
             log.debug("%s %s", self.address_string(), fmt % args)
 
@@ -227,12 +256,14 @@ def make_handler(
             self.end_headers()
             self._body(body)
 
-        def _send_cached(self, body: bytes, content_type: str):
+        def _send_cached(self, body: bytes, content_type: str, extra: dict[str, str] | None = None):
             # no-cache + ETag lets an unchanged refresh return a bodyless 304.
-            etag = f'"{hashlib.md5(body).hexdigest()}"'
+            etag = _etag(body)
             if self.headers.get("If-None-Match") == etag:
                 self.send_response(304)
                 self.send_header("ETag", etag)
+                for name, value in (extra or {}).items():
+                    self.send_header(name, value)
                 self.end_headers()
                 return
             self.send_response(200)
@@ -240,6 +271,8 @@ def make_handler(
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-cache")
             self.send_header("ETag", etag)
+            for name, value in (extra or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self._body(body)
 
@@ -271,13 +304,13 @@ def make_handler(
             """A browser is sent to the login page; anything else is told plainly.
             The admin's own fetches land here when a session runs out mid-page."""
             if "text/html" not in self.headers.get("Accept", ""):
-                self._send(401, b"sign in at /admin/login", "text/plain")
+                self._send(401, f"sign in at {BASE_PATH}{LOGIN}".encode(), "text/plain")
                 return
             self._redirect(LOGIN)
 
         def _redirect(self, location: str, cookie: str = ""):
             self.send_response(303)
-            self.send_header("Location", location)
+            self.send_header("Location", BASE_PATH + location)
             if cookie:
                 self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Length", "0")
@@ -405,13 +438,15 @@ def make_handler(
 
         def _context(self, settings: Settings) -> modes.Context:
             attached = glass(settings)
+            locked = settings.web_lock and attached is not None
             return modes.context(
                 source,
                 images_dir,
                 settings,
                 namer(settings.primary_language, settings.secondary_language, store.path.parent),
                 settings.web_size(attached),
-                panel=settings.web_lock and attached is not None,
+                panel=locked,
+                glass=min(attached) if locked and attached else None,
             )
 
         def _edited(self) -> Settings:
@@ -464,15 +499,25 @@ def make_handler(
             settings = replace(self._edited(), web_lock=True)
             self._send_cached(modes.png_bytes(self._context(settings)), "image/png")
 
+        def _client_headers(self) -> dict[str, str]:
+            """The Rotation setting and the frame's local time, on every answer to an
+            external panel's client. A refusal and a 304 carry them too: the client draws
+            its own message then, and may have kept its ETag through a deep sleep but not
+            which way it hangs. The time spares a battery client NTP and a timezone."""
+            return {
+                "Fugleramme-Rotation": str(store.get().rotation),
+                "Fugleramme-Time": datetime.now().astimezone().isoformat(timespec="seconds"),
+            }
+
         def _external_frame(self) -> Frame | None:
             """The loop's page for an external panel, or None once refused. Not a
             render of its own: it is already dithered, paced and held through an outage."""
             if not store.get().external_panel:
-                self._send(404, b"not found", "text/plain")
+                self._send(404, b"not found", "text/plain", self._client_headers())
                 return None
             frame = status.frame  # once: the loop may hand over a page between two reads
             if frame is None:
-                self._send(503, b"no page rendered yet", "text/plain")
+                self._send(503, b"no page rendered yet", "text/plain", self._client_headers())
             return frame
 
         def _e6(self):
@@ -480,13 +525,14 @@ def make_handler(
             frame = self._external_frame()
             if frame is None:
                 return
-            if sorted(frame[0].size) != sorted(e6.GLASS):
-                self._send(404, b'/frame.e6 is only for the 13.3" panel', "text/plain")
+            if tuple(sorted(frame[0].size, reverse=True)) not in e6.GLASSES:
+                refusal = b'/frame.e6 is only for the 7.3", 7.5" and 13.3" panels'
+                self._send(404, refusal, "text/plain", self._client_headers())
                 return
             poll = store.get().refresh_minutes
             if packed is None or packed[0] is not frame or packed[1] != poll:
                 packed = (frame, poll, e6.encode(*frame, poll))
-            self._send_cached(packed[2], "application/octet-stream")
+            self._send_cached(packed[2], "application/octet-stream", self._client_headers())
 
         def _frame_png(self):
             # For a panel driven through inky: in the panel's native orientation, so it
@@ -499,7 +545,7 @@ def make_handler(
                 buffer = io.BytesIO()
                 to_glass(*frame).save(buffer, format="PNG")
                 pictured = (frame, buffer.getvalue())
-            self._send_cached(pictured[1], "image/png")
+            self._send_cached(pictured[1], "image/png", self._client_headers())
 
         def _state(self):
             # Cheap enough to poll: one grouped query, no render.
@@ -566,14 +612,21 @@ def make_handler(
             record = birdinfo.lookup(name, cache, spanish_name)
             self._send(200, json.dumps({"species": record}).encode(), JSON)
 
+        def _info(self):
+            # Open like the page it describes. The setup screen has no birds to list.
+            if self._setup_shown() is not None:
+                self._send(200, b"", HTML)
+                return
+            settings = store.get()
+            self._send(200, admin.info(self._context(settings), settings).encode(), HTML)
+
         def _species(self):
             ctx = self._context(self._edited())
             rows = admin.subjects(ctx)
+            html = admin.species_html(rows, ctx.namer, admin.perch_credit(ctx))
             self._send(
                 200,
-                json.dumps(
-                    {"count": len(rows), "html": admin.species_html(rows, ctx.namer)}
-                ).encode(),
+                json.dumps({"count": len(rows), "html": html}).encode(),
                 JSON,
             )
 
@@ -635,6 +688,7 @@ def make_handler(
             "/state": _state,
             "/subjects": _subjects,
             "/species-info": _species_info,
+            "/info": _info,
             "/paper.png": _paper,
             "/title.ttf": _title,
             "/species": _species,

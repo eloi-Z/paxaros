@@ -2,6 +2,332 @@
 
 <!-- version list -->
 
+## v1.0.0 (2026-12-02)
+
+### Documentation
+
+- Update the plate counts and where coverage is best
+  ([`0224c69`](https://github.com/arnegiacomo/fugleramme/commit/0224c69398602196c72f1d10ba4d8c92f68c1cf4))
+
+
+## v0.34.0 (2026-12-01)
+
+### Chores
+
+- **assets**: #406 add Acanthorhynchus tenuirostris, Aegotheles cristatus, Leucosarcia melanoleuca,
+  Menura novaehollandiae and Zosterops lateralis
+  ([#410](https://github.com/arnegiacomo/fugleramme/pull/410),
+  [`64705d0`](https://github.com/arnegiacomo/fugleramme/commit/64705d01a907a36a5c3b87e0a22f9bdc278a71d9))
+
+- **assets**: #406 add Callocephalon fimbriatum, Dicrurus bracteatus, Geopelia placida, Malurus
+  lamberti and Sericornis frontalis ([#416](https://github.com/arnegiacomo/fugleramme/pull/416),
+  [`fa2f6bf`](https://github.com/arnegiacomo/fugleramme/commit/fa2f6bf5c6307276d63cae8fdee6a100518dcce9))
+
+- **assets**: #406 add Eurystomus orientalis, Pardalotus striatus, Poodytes gramineus, Rhipidura
+  rufifrons and Tachyspiza cirrocephala ([#412](https://github.com/arnegiacomo/fugleramme/pull/412),
+  [`a7848e0`](https://github.com/arnegiacomo/fugleramme/commit/a7848e0d9e673a06c4465ec304b7ee3e5147281e))
+
+- **assets**: #406 add five Australian birds
+  ([#407](https://github.com/arnegiacomo/fugleramme/pull/407),
+  [`105adfc`](https://github.com/arnegiacomo/fugleramme/commit/105adfcf6532da4ebfaab338f2b6cfe0f1b863c0))
+
+- **assets**: #418 add four Australian birds
+  ([#421](https://github.com/arnegiacomo/fugleramme/pull/421),
+  [`48e4cb3`](https://github.com/arnegiacomo/fugleramme/commit/48e4cb3ccc469835cee9d85ad21d329b872889cc))
+
+- **assets**: #423 add four Australian birds
+  ([#424](https://github.com/arnegiacomo/fugleramme/pull/424),
+  [`215fb57`](https://github.com/arnegiacomo/fugleramme/commit/215fb5746314b54e628aadb5302d020f932a3d49))
+
+- **assets**: #427 add five Australian birds
+  ([#428](https://github.com/arnegiacomo/fugleramme/pull/428),
+  [`d91ad0c`](https://github.com/arnegiacomo/fugleramme/commit/d91ad0c9225c863418692494909c68c391ee1838))
+
+- **assets**: Add a second New Holland Honeyeater
+  ([#422](https://github.com/arnegiacomo/fugleramme/pull/422),
+  [`4a24d55`](https://github.com/arnegiacomo/fugleramme/commit/4a24d55dd5ea30842422d85e9b5d94a0bbd240de))
+
+- **assets**: Add five Australian birds ([#430](https://github.com/arnegiacomo/fugleramme/pull/430),
+  [`caf2c36`](https://github.com/arnegiacomo/fugleramme/commit/caf2c362ac7138ff7ef73febdd8453289fb772ac))
+
+- **assets**: Add five South Australian birds
+  ([#419](https://github.com/arnegiacomo/fugleramme/pull/419),
+  [`697fbc9`](https://github.com/arnegiacomo/fugleramme/commit/697fbc941ea536de6632c5e62c154261e1bfb09a))
+
+- **assets**: Add two South Australian bird plates
+  ([#425](https://github.com/arnegiacomo/fugleramme/pull/425),
+  [`fe9457f`](https://github.com/arnegiacomo/fugleramme/commit/fe9457f2d67323ad0eabc77e8a2596d7456e897b))
+
+- **deps-dev**: Bump ruff from 0.17.4 to 0.17.5 in the python group
+  ([#408](https://github.com/arnegiacomo/fugleramme/pull/408),
+  [`0e24acc`](https://github.com/arnegiacomo/fugleramme/commit/0e24acc5032e47283e238c665121cdf8e9099a1f))
+
+- **deps-dev**: Bump the python group with 2 updates
+  ([#417](https://github.com/arnegiacomo/fugleramme/pull/417),
+  [`a47dd23`](https://github.com/arnegiacomo/fugleramme/commit/a47dd232c2e29d0608ceeaf7366825a7bcb167be))
+
+- **detector**: Let BirdNET-Go resolve .local names for RTSP sources
+  ([#409](https://github.com/arnegiacomo/fugleramme/pull/409),
+  [`a373966`](https://github.com/arnegiacomo/fugleramme/commit/a3739660e7d8a7f812583df1cabbcdc5f63c3fb1))
+
+- **detector**: Pin BirdNET-Go 20261122
+  ([`8231e70`](https://github.com/arnegiacomo/fugleramme/commit/8231e70ca2e0e244af3f52b3b424078b026d6bd0))
+
+### Continuous Integration
+
+- Allow a major release, chosen by hand
+  ([`e86c078`](https://github.com/arnegiacomo/fugleramme/commit/e86c07831d0be6ddceef8422e88814c7df7a8e08))
+
+### Features
+
+- #399 send the frame's local time to external panel clients
+  ([`dc0d79d`](https://github.com/arnegiacomo/fugleramme/commit/dc0d79d83e913bac82daf8d1f55187e3de1dddad))
+
+- #399 send the rotation to external panel clients
+  ([`2072771`](https://github.com/arnegiacomo/fugleramme/commit/207277150713ecb2837fedde288e24ae61643112))
+
+- #411 set a second language smaller than the name
+  ([#413](https://github.com/arnegiacomo/fugleramme/pull/413),
+  [`affa183`](https://github.com/arnegiacomo/fugleramme/commit/affa183b1fa229fd0f1cd56dd7c1b599e2f4eab9))
+
+- Add an info panel to the web page
+  ([`2dfdb70`](https://github.com/arnegiacomo/fugleramme/commit/2dfdb705924e01079a8e7081d299eb28f7de6588))
+
+- Allow placing the numbered key on the other side
+  ([#420](https://github.com/arnegiacomo/fugleramme/pull/420),
+  [`461d777`](https://github.com/arnegiacomo/fugleramme/commit/461d777d1e55be4af0f23c8f5313d87d848601e4))
+
+- Support BigMe F7 Pro 7,5" external panels
+  ([#415](https://github.com/arnegiacomo/fugleramme/pull/415),
+  [`3c1e76c`](https://github.com/arnegiacomo/fugleramme/commit/3c1e76cf2adac6158ee053b6b6244190086f74eb))
+
+
+## v0.33.0 (2026-11-21)
+
+### Bug Fixes
+
+- #308 wrap the inline install command and quiet fontTools' log
+  ([`d9d7922`](https://github.com/arnegiacomo/fugleramme/commit/d9d79223fb7c6b214cf885f2f9836f8abf99f28c))
+
+- #396 hand freed render memory back to the system
+  ([`62948ee`](https://github.com/arnegiacomo/fugleramme/commit/62948eede03fed1a455a3cc27829f20229d7dec9))
+
+### Chores
+
+- **assets**: #33 add 11 North American birds and 5 variants
+  ([`a239324`](https://github.com/arnegiacomo/fugleramme/commit/a2393245868be62a90199a06896c040b425f0733))
+
+- **assets**: #33 add 14 North American birds and 2 variants
+  ([`3cd54f4`](https://github.com/arnegiacomo/fugleramme/commit/3cd54f4cf457153cd4681321c1c1155a1ed97998))
+
+- **assets**: #33 add 3 North American birds
+  ([`c727571`](https://github.com/arnegiacomo/fugleramme/commit/c727571a463eb0ee5550235820394264b358e206))
+
+- **assets**: #33 add 5 North American birds
+  ([`86739cc`](https://github.com/arnegiacomo/fugleramme/commit/86739cc5c6174b68ba3dd92691e9f3bb586c6f36))
+
+- **assets**: #33 add 6 North American birds and 7 variants
+  ([`383dfb5`](https://github.com/arnegiacomo/fugleramme/commit/383dfb5746ddd562e767f2a053c125b3c515756b))
+
+- **assets**: #33 add 7 North American birds and 7 variants
+  ([`b43bef8`](https://github.com/arnegiacomo/fugleramme/commit/b43bef829a84fa0b7a4107a6f6c5f1a7357a5329))
+
+- **assets**: #33 add Larus occidentalis
+  ([#395](https://github.com/arnegiacomo/fugleramme/pull/395),
+  [`2e7f5c3`](https://github.com/arnegiacomo/fugleramme/commit/2e7f5c34583019bec7aaa7b3593d39150fd564f5))
+
+- **assets**: Add 4 Thai birds ([#383](https://github.com/arnegiacomo/fugleramme/pull/383),
+  [`9048294`](https://github.com/arnegiacomo/fugleramme/commit/9048294349904b52e80142d38a28c701c27612c2))
+
+- **assets**: Add Eopsaltria australis, Macropygia phasianella and Phaps chalcoptera
+  ([#402](https://github.com/arnegiacomo/fugleramme/pull/402),
+  [`3b462ae`](https://github.com/arnegiacomo/fugleramme/commit/3b462aee4de750137c202be969001ce0f46deed4))
+
+- **assets**: Add Philemon corniculatus ([#400](https://github.com/arnegiacomo/fugleramme/pull/400),
+  [`b8215a0`](https://github.com/arnegiacomo/fugleramme/commit/b8215a0d807d96aada2270a68aa26ce0b599333b))
+
+- **assets**: Add Porphyrio melanotus, Psophodes olivaceus and Strepera versicolor
+  ([#405](https://github.com/arnegiacomo/fugleramme/pull/405),
+  [`142bbc9`](https://github.com/arnegiacomo/fugleramme/commit/142bbc98652b0b264fab88420659ccd8c1082f07))
+
+- **assets**: Use the cleaner Gould cut for Alectoris barbara
+  ([`9df2854`](https://github.com/arnegiacomo/fugleramme/commit/9df2854d004ad7f8c5535e1b8ff1f3988fe968e1))
+
+- **deps**: Bump docker/login-action from 3 to 4 in the actions group
+  ([#391](https://github.com/arnegiacomo/fugleramme/pull/391),
+  [`1a644a2`](https://github.com/arnegiacomo/fugleramme/commit/1a644a25357a9afe89e70fd865e79d2785a36d8e))
+
+- **deps**: Bump the python group with 3 updates
+  ([#392](https://github.com/arnegiacomo/fugleramme/pull/392),
+  [`89b2f56`](https://github.com/arnegiacomo/fugleramme/commit/89b2f569e515e2d3fb25a4c17cf62747ee56fbb3))
+
+### Continuous Integration
+
+- Check that showcased frames ask for a sign-in
+  ([`3f38c7b`](https://github.com/arnegiacomo/fugleramme/commit/3f38c7b6a28e95f0da0a4503acf7fd638d0416d1))
+
+### Documentation
+
+- Add a breadcrumb for the clients repo
+  ([`28b2256`](https://github.com/arnegiacomo/fugleramme/commit/28b22560aae2395c85e10f1b1deff3fa2cf2f0fa))
+
+- Name both XIAO boards in the screens diagram
+  ([`5b9db6e`](https://github.com/arnegiacomo/fugleramme/commit/5b9db6e50a460ce1badf95fc85a14fc41cdbd158))
+
+- Say to set an admin password before sharing a frame
+  ([`9996d72`](https://github.com/arnegiacomo/fugleramme/commit/9996d725003408656765bc42ce326fe6f309150e))
+
+- **clients**: Add photo of Spectra 6 13.3" display to screens.md
+  ([#393](https://github.com/arnegiacomo/fugleramme/pull/393),
+  [`d08fdd3`](https://github.com/arnegiacomo/fugleramme/commit/d08fdd3dcaba08b55c802e42d35eace8471e1f0d))
+
+### Features
+
+- #355 wrap a frame as a gift ([#369](https://github.com/arnegiacomo/fugleramme/pull/369),
+  [`883431a`](https://github.com/arnegiacomo/fugleramme/commit/883431ad99377ab966ea8f96cc41161852c0db89))
+
+- Pack /frame.e6 for the 7.3" panel ([#346](https://github.com/arnegiacomo/fugleramme/pull/346),
+  [`82b91c5`](https://github.com/arnegiacomo/fugleramme/commit/82b91c501b8557681c2ca336828f02b8454c6982))
+
+- Serve the frame under a base path ([#403](https://github.com/arnegiacomo/fugleramme/pull/403),
+  [`f0bc396`](https://github.com/arnegiacomo/fugleramme/commit/f0bc396a4e39f805bde7ff16f5d270fa1b311bd2))
+
+- **web**: Add a script-free /plain page for old browsers
+  ([#390](https://github.com/arnegiacomo/fugleramme/pull/390),
+  [`233c9fc`](https://github.com/arnegiacomo/fugleramme/commit/233c9fc7bb71f981910a5a742f75e4f62b4192d1))
+
+### Performance Improvements
+
+- #396 lower the memory a render needs
+  ([`56682d4`](https://github.com/arnegiacomo/fugleramme/commit/56682d4e7db73f0cd925f57905189d543d17e2b2))
+
+- Render a page about four times faster
+  ([`1025bb4`](https://github.com/arnegiacomo/fugleramme/commit/1025bb40b09d9172460ed5381f696b1a3c6dd181))
+
+### Testing
+
+- #396 add regression tests for the memory and speed work
+  ([`e4e32fe`](https://github.com/arnegiacomo/fugleramme/commit/e4e32fec75481b926fab916e344a20a6250331f7))
+
+
+## v0.32.0 (2026-11-11)
+
+### Chores
+
+- Add HN badge to README ([#374](https://github.com/arnegiacomo/fugleramme/pull/374),
+  [`40f31ea`](https://github.com/arnegiacomo/fugleramme/commit/40f31ea463c1fefdddf1e3c3677463fa8c2074ab))
+
+- Rebox motacilla-cinerea
+  ([`edcc9a5`](https://github.com/arnegiacomo/fugleramme/commit/edcc9a578fdc25f6a35d072291947f4f3079d81e))
+
+- **assets**: #198 add Horornis diphone ([#377](https://github.com/arnegiacomo/fugleramme/pull/377),
+  [`9a54d3b`](https://github.com/arnegiacomo/fugleramme/commit/9a54d3b9ad102fdab3444d8bff9b4ab78c90cea8))
+
+- **assets**: #33 add 10 North American birds
+  ([`d748aa6`](https://github.com/arnegiacomo/fugleramme/commit/d748aa635b0fbcb8ed6aceaac71d28947189c197))
+
+- **assets**: #33 add 10 North American birds
+  ([`2208cb3`](https://github.com/arnegiacomo/fugleramme/commit/2208cb3252d3ebf580829b8c72e820d8c17c6d36))
+
+- **assets**: #33 add 2 DeKay birds, recut Buteo lineatus and drop a Setophaga coronata variant
+  ([`321b12c`](https://github.com/arnegiacomo/fugleramme/commit/321b12cc87319f2adf58e8921f32438a508ca685))
+
+- **assets**: #33 add 4 new North American birds and 2 variants
+  ([#385](https://github.com/arnegiacomo/fugleramme/pull/385),
+  [`a767551`](https://github.com/arnegiacomo/fugleramme/commit/a7675512a6bb90bddf6836200e9c29406a5c3823))
+
+- **assets**: #33 add 4 North American birds
+  ([#367](https://github.com/arnegiacomo/fugleramme/pull/367),
+  [`6c2a751`](https://github.com/arnegiacomo/fugleramme/commit/6c2a751c1467a1c83a1fe8ed69a7fe5e3f8429e4))
+
+- **assets**: #33 add 5 North American birds
+  ([`59b26c8`](https://github.com/arnegiacomo/fugleramme/commit/59b26c8325e03020a913ce33e8f823ebc657fefc))
+
+- **assets**: #33 add 5 North American birds
+  ([#363](https://github.com/arnegiacomo/fugleramme/pull/363),
+  [`4c9935b`](https://github.com/arnegiacomo/fugleramme/commit/4c9935b8d125c50c4fd444ffa94e648f7a2cbffa))
+
+- **assets**: #33 add 6 North American birds
+  ([`f4cc264`](https://github.com/arnegiacomo/fugleramme/commit/f4cc264b380f4b5db07efe5f2ac527f5bd75c81a))
+
+- **assets**: #33 add 6 North American birds and 4 variants
+  ([`c450235`](https://github.com/arnegiacomo/fugleramme/commit/c450235c567614b5c728df42cbe01d18da8e3460))
+
+- **assets**: #33 add Campylorhynchus brunneicapillus
+  ([#381](https://github.com/arnegiacomo/fugleramme/pull/381),
+  [`6e8e559`](https://github.com/arnegiacomo/fugleramme/commit/6e8e559fa64d51b67cc052c2d48b8ca534a2c1ff))
+
+- **assets**: #33 add Leucophaeus atricilla
+  ([#335](https://github.com/arnegiacomo/fugleramme/pull/335),
+  [`e6c1859`](https://github.com/arnegiacomo/fugleramme/commit/e6c18592994f1672498bfd8f1b80999daf766939))
+
+- **assets**: #33 add Quiscalus major ([#331](https://github.com/arnegiacomo/fugleramme/pull/331),
+  [`f622833`](https://github.com/arnegiacomo/fugleramme/commit/f622833dee5e2ec760a358920bcea76494263208))
+
+- **assets**: #33 link the octavo cormorant plates
+  ([`6b82162`](https://github.com/arnegiacomo/fugleramme/commit/6b82162af6752a45d0e5c892191d9fd6d3061291))
+
+- **assets**: Add 4 southern African birds
+  ([#366](https://github.com/arnegiacomo/fugleramme/pull/366),
+  [`af01fc7`](https://github.com/arnegiacomo/fugleramme/commit/af01fc7bcc3657d95c85f6e5c85e550c004e065d))
+
+- **assets**: Add add'l art for Icterus galbula
+  ([#378](https://github.com/arnegiacomo/fugleramme/pull/378),
+  [`c71f648`](https://github.com/arnegiacomo/fugleramme/commit/c71f648c018c9b463933b704eb0247043d0560e0))
+
+- **assets**: Recut the Blue Jay from the whole Havell plate and add a Vieillot variant
+  ([`2d4943f`](https://github.com/arnegiacomo/fugleramme/commit/2d4943f100519c26ac1f8859a6c23e6bbb724687))
+
+- **assets**: Recut the Gould Phalacrocorax carbo plate
+  ([`7037547`](https://github.com/arnegiacomo/fugleramme/commit/7037547efc813b53cf1b3782399997144f0bef60))
+
+- **ci**: Print a hung test's stack and time out the pytest step
+  ([#373](https://github.com/arnegiacomo/fugleramme/pull/373),
+  [`09b908a`](https://github.com/arnegiacomo/fugleramme/commit/09b908a45dba3cdff76fe3d88fe5014d543e2e5f))
+
+- **deps**: Bump the actions group with 9 updates
+  ([#380](https://github.com/arnegiacomo/fugleramme/pull/380),
+  [`e9670ca`](https://github.com/arnegiacomo/fugleramme/commit/e9670ca8c3099a0c24190e665ddc655a767e42f2))
+
+- **docs**: Update HN badge ([#382](https://github.com/arnegiacomo/fugleramme/pull/382),
+  [`00b443d`](https://github.com/arnegiacomo/fugleramme/commit/00b443df4e716dd24465628cc799e1788b153f6c))
+
+### Documentation
+
+- #368 point docs at fugleramme/clients and remove examples/ee02
+  ([`ca0b6a1`](https://github.com/arnegiacomo/fugleramme/commit/ca0b6a14bb0414fe17ad501cab3befffed0511b5))
+
+- #375 document /press for external panels
+  ([`6347348`](https://github.com/arnegiacomo/fugleramme/commit/63473485eb3c207b92e2cabf9dd33eb2f2c0b78f))
+
+- Add code of conduct and security policy
+  ([`78c2b9c`](https://github.com/arnegiacomo/fugleramme/commit/78c2b9ced90396cb5124dad3f8ad49064fb7a87d))
+
+- Run on Proxmox ([#370](https://github.com/arnegiacomo/fugleramme/pull/370),
+  [`8a80d51`](https://github.com/arnegiacomo/fugleramme/commit/8a80d5152c35b993a24b7a0f2d950b1000cbbc34))
+
+- Update similar and built-on projects
+  ([`2017ba1`](https://github.com/arnegiacomo/fugleramme/commit/2017ba1b456049b3891210d1e6842e887301dd75))
+
+### Features
+
+- #359 rework the admin
+  ([`85d544e`](https://github.com/arnegiacomo/fugleramme/commit/85d544eefc7da0697fa2e0490bf843e5bf55582e))
+
+- An install's own update command in FUGLERAMME_UPDATE_COMMAND
+  ([#371](https://github.com/arnegiacomo/fugleramme/pull/371),
+  [`0c783aa`](https://github.com/arnegiacomo/fugleramme/commit/0c783aa5ea78b1075df9ffe23751cb4649730f5c))
+
+- **admin**: Add 'since midnight' option to lookback window
+  ([#376](https://github.com/arnegiacomo/fugleramme/pull/376),
+  [`e757a18`](https://github.com/arnegiacomo/fugleramme/commit/e757a1841b5761d25f5d940260db4d1134823105))
+
+### Testing
+
+- Stub the Wi-Fi thread in the service tests
+  ([`ad00eef`](https://github.com/arnegiacomo/fugleramme/commit/ad00eefec7508e01b515396ed161003823acddb2))
+
+
 ## v0.31.1 (2026-11-04)
 
 ### Bug Fixes

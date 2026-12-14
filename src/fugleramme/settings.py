@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import threading
 from dataclasses import asdict, dataclass, fields
+from datetime import date, datetime, time
 from pathlib import Path
 
 from .config import (
@@ -29,6 +31,7 @@ from .config import (
 )
 from .languages import NONE, SCIENTIFIC, STATION
 from .modes import DEFAULT_MODE, MODES
+from .names import PERCH_REGIONS
 from .render.collage import DEFAULT_MARGIN, DEFAULT_RANKING, NO_LIMIT, RANKINGS
 from .render.fonts import DEFAULT_FONT, DEFAULT_LABEL_SIZE, FONTS, LABEL_SIZES
 from .render.packing import DEFAULT_LAYOUT, LAYOUTS
@@ -50,6 +53,9 @@ ROTATIONS = (0, 90, 180, 270)
 # keeps growing. Sorts last despite being the smallest number - see `lookback_order`.
 ALL_TIME = 0
 
+# Not a fixed window either: back to the frame's own midnight. See `window_hours`.
+TODAY = -1
+
 # Lookback windows offered in the admin UI, as (hours, label), shortest-first.
 LOOKBACK_OPTIONS = (
     (0.25, "Last 15 minutes"),
@@ -58,7 +64,8 @@ LOOKBACK_OPTIONS = (
     (3, "Last 3 hours"),
     (6, "Last 6 hours"),
     (12, "Last 12 hours"),
-    (24, "Today (24 hours)"),
+    (TODAY, "Today (since midnight)"),
+    (24, "Last 24 hours"),
     (72, "Last 3 days"),
     (168, "Last week"),
     (720, "Last 30 days"),
@@ -84,14 +91,28 @@ REFRESH_OPTIONS = (
     (60, "At most every hour"),
 )
 
+# How long the frame keeps the detector's answers before asking again, as
+# (seconds, label), for a detector behind a slow or metered connection. 5 is
+# the loop's and the kiosk's own pace.
+POLL_OPTIONS = (
+    (5, "Every 5 seconds"),
+    (30, "Every 30 seconds"),
+    (60, "Every minute"),
+    (300, "Every 5 minutes"),
+    (900, "Every 15 minutes"),
+)
+
 
 # A quarter off each edge already leaves half the page, so margin stops here.
 MARGIN_CEILING = 25
 
 
 def lookback_order(hours: float) -> float:
-    """Sort key: ALL_TIME is the longest window, not the shortest."""
-    return float("inf") if hours == ALL_TIME else hours
+    """Sort key: ALL_TIME is the longest window, not the shortest, and TODAY
+    sits just under the full day it can grow to."""
+    if hours == ALL_TIME:
+        return float("inf")
+    return math.nextafter(24, 0) if hours == TODAY else hours
 
 
 @dataclass(frozen=True)
@@ -111,6 +132,7 @@ class Settings:
     external_panel_size: str = SAME_AS_INKY
     lookback_hours: float = 24
     refresh_minutes: int = 0
+    poll_seconds: int = 5
     # The collage's own default, as a percent.
     margin: int = round(DEFAULT_MARGIN * 100)
     # The panel's edges while unlocked, on the glass unrotated. None follows `margin`.
@@ -125,6 +147,8 @@ class Settings:
     # Active artwork style folder; empty means "whichever is present" (resolved
     # against the filesystem at render time, so it survives a renamed style).
     style: str = ""
+    # Regions separated by commas whose perches an empty page draws (#433); empty is all of them.
+    perch_regions: str = ""
     # How the collage packs its birds; a plate has one bird and ignores it.
     layout: str = DEFAULT_LAYOUT
     # The collage with one bird drawn large in the middle (#185): last heard,
@@ -136,6 +160,8 @@ class Settings:
     show_bird_info: bool = True
     # Numbers on the birds and the names in a key beside them, poster style.
     name_key: bool = False
+    # The key left of the birds, or above them on a portrait page, not right or below.
+    name_key_first: bool = False
     # Species-name languages: BirdNET-Go dictionary locales, resolved
     # against its API at render time like `sources`.
     primary_language: str = SCIENTIFIC
@@ -186,6 +212,16 @@ class Settings:
     def detector_address(self) -> str:
         """Where the frame reads its birds: the address of `detector_kind`'s own."""
         return self.detector_station if self.detector_kind == BIRDWEATHER else self.detector_url
+
+    def window_hours(self) -> float:
+        """The lookback as hours back from now, for the source: TODAY becomes the
+        time since the frame's local midnight."""
+        if self.lookback_hours != TODAY:
+            return self.lookback_hours
+        midnight = datetime.combine(date.today(), time()).astimezone()
+        elapsed = (datetime.now().astimezone() - midnight).total_seconds() / 3600
+        # 0 would read as ALL_TIME in the first instant of the day.
+        return max(elapsed, 1 / 3600)
 
     def oriented(self, resolution: tuple[int, int]) -> tuple[int, int]:
         """Apply the rotation's aspect to a landscape-native (w, h)."""
@@ -240,9 +276,12 @@ def _as_hours(value, default: float) -> float:
     """Fractional so the admin can offer minutes; a whole number stays an int, so
     the settings file reads as plain hours."""
     try:
-        hours = max(ALL_TIME, min(24 * 30, float(value)))
+        hours = float(value)
     except (TypeError, ValueError):
         return default
+    if hours == TODAY:
+        return TODAY
+    hours = max(ALL_TIME, min(24 * 30, hours))
     return int(hours) if hours == int(hours) else hours
 
 
@@ -303,6 +342,14 @@ def _station(value, default: str) -> str:
     return ", ".join(pages) if readable else default
 
 
+def _perch_regions(value, default: str) -> str:
+    """Known regions separated by commas, in PERCH_REGIONS order, or "" for every perch."""
+    if not isinstance(value, str):
+        return default
+    picked = {r.strip() for r in value.split(",")}
+    return ", ".join(r for r in PERCH_REGIONS if r in picked)
+
+
 def _text(value, default: str) -> str:
     return value.strip() if isinstance(value, str) else default
 
@@ -357,6 +404,7 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
         ),
         lookback_hours=_as_hours(raw.get("lookback_hours"), d.lookback_hours),
         refresh_minutes=_as_int(raw.get("refresh_minutes"), d.refresh_minutes, 0, 24 * 60),
+        poll_seconds=_as_int(raw.get("poll_seconds"), d.poll_seconds, 5, 3600),
         margin=_as_int(raw.get("margin"), d.margin, 0, MARGIN_CEILING),
         margin_lock=_as_bool(raw.get("margin_lock"), d.margin_lock),
         margin_top=_as_edge(raw.get("margin_top"), d.margin_top),
@@ -366,6 +414,7 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
         species_limit=_as_int(raw.get("species_limit"), d.species_limit, NO_LIMIT, LIMIT_CEILING),
         ranking=_one_of(str(raw.get("ranking", d.ranking)), RANKINGS, d.ranking),
         style=_style(raw, d.style),
+        perch_regions=_perch_regions(raw.get("perch_regions"), d.perch_regions),
         layout=_one_of(str(raw.get("layout", d.layout)), LAYOUTS, d.layout),
         spotlight=_as_bool(raw.get("spotlight"), d.spotlight),
         spotlight_mode=_one_of(
@@ -377,6 +426,7 @@ def _coerce(raw: dict, base: Settings | None = None) -> Settings:
         show_names=_as_bool(raw.get("show_names"), d.show_names),
         name_key=_as_bool(raw.get("name_key"), d.name_key),
         show_bird_info=_as_bool(raw.get("show_bird_info"), d.show_bird_info),
+        name_key_first=_as_bool(raw.get("name_key_first"), d.name_key_first),
         # A primary language is required: an empty pick means the scientific name.
         primary_language=_language(raw.get("primary_language"), d.primary_language) or SCIENTIFIC,
         secondary_language=_language(raw.get("secondary_language"), d.secondary_language),
@@ -436,7 +486,7 @@ class SettingsStore:
         self._lock = threading.Lock()
         self._defaults = defaults or _DEFAULTS
         self._settings = self._defaults
-        self._mtime: float | None = None
+        self._seen: tuple[int, int, int] | None = None
         self._load()
 
     def get(self) -> Settings:
@@ -452,18 +502,23 @@ class SettingsStore:
             self._settings = new
             return new
 
+    def _stamp(self) -> tuple[int, int, int]:
+        """Mtime alone misses an edit made within one kernel tick of a save."""
+        stat = self.path.stat()
+        return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
     def _reload_if_changed(self) -> None:
         try:
-            mtime = self.path.stat().st_mtime
+            stamp = self._stamp()
         except OSError:
             return  # missing: keep current in-memory settings
-        if mtime != self._mtime:
+        if stamp != self._seen:
             self._load()
 
     def _load(self) -> None:
         try:
             text = self.path.read_text()
-            self._mtime = self.path.stat().st_mtime  # recorded first, so a bad file warns once
+            self._seen = self._stamp()  # recorded first, so a bad file warns once
         except OSError:
             return  # missing: a fresh frame, or one whose file went away
         try:
@@ -487,4 +542,4 @@ class SettingsStore:
             os.fchmod(fd, 0o600)  # O_CREAT leaves a leftover temp file its old mode
             handle.write(json.dumps(asdict(settings), indent=2) + "\n")
         os.replace(tmp, self.path)
-        self._mtime = self.path.stat().st_mtime
+        self._seen = self._stamp()

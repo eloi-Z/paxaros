@@ -1,10 +1,11 @@
 """Consistency guards for shipped artwork filenames and attribution.
 
 The filename check replaces a hand-maintained mapping: every bird must use a
-BirdNET v2.4 label or an explicit exception. The manifest check ensures every
-shipped bird and perch names the work it came from, and that the work it names
+name on the bird label list or be an explicit exception. The manifest check ensures
+every shipped bird and perch names the work it came from, and that the work it names
 is one ATTRIBUTION.md actually describes - a manifest key is only a word until
-something maps it to terms and a licence. The bird box checks hold geometry.json
+something maps it to terms and a licence. It also holds every bird to a pose and
+every perch to a region. The bird box checks hold geometry.json
 and the plates to each other, both ways: the boxes are hand-made data the collage
 scales by, and a wrong one comes out as a bird drawn at the wrong size rather than
 as an error.
@@ -17,39 +18,32 @@ import json
 import re
 from pathlib import Path
 
-from fugleramme.names import BIRDS, MANIFEST, PERCHES, SUFFIXES, normalize
-from fugleramme.render.sizes import GEOMETRY
+from fugleramme import taxa
+from fugleramme.names import (
+    BIRDS,
+    MANIFEST,
+    PERCH_REGIONS,
+    PERCHES,
+    POSES,
+    SUFFIXES,
+    normalize,
+)
+from fugleramme.render.sizes import GEOMETRY, SIZES
 
 REPO = Path(__file__).resolve().parents[1]
 IMAGES = REPO / "assets" / "artwork"
-LABELS = REPO / "assets" / "birdnet_labels_v2.4.txt"
-SIZES = REPO / "assets" / "bird_sizes.csv"
 ATTRIBUTION = "ATTRIBUTION.md"
 
-# Modern scientific names with no BirdNET v2.4 label - the artwork is kept but
-# can never be triggered, so it is exempt from the label check.
+# No model has a label for this bird - the artwork is kept but can never be
+# triggered, so it is exempt from the label check.
 EXCEPTIONS = {
-    "alle-alle",  # Little Auk / Dovekie
-    "branta-ruficollis",  # Red-breasted Goose
-    "polysticta-stelleri",  # Steller's Eider
-    "pagophila-eburnea",  # Ivory Gull
-    "gulosus-aristotelis",  # European Shag
-    "aquila-fasciata",  # Bonelli's Eagle
-    "bubo-ascalaphus",  # Pharaoh Eagle-Owl
-    "curruca-ruppeli",  # Rüppell's Warbler
-    "falco-biarmicus",  # Lanner Falcon
-    "falco-concolor",  # Sooty Falcon
-    "gymnogyps-californianus",  # California Condor
-    "gypaetus-barbatus",  # Bearded Vulture
-    "neophron-percnopterus",  # Egyptian Vulture
-    "numenius-tenuirostris",  # Slender-billed Curlew
-    "pelecanus-crispus",  # Dalmatian Pelican
     "pinguinus-impennis",  # Great Auk (extinct)
 }
 
 
 def _labels() -> set[str]:
-    """Every label as a filename key, under the species' current name.
+    """Every name `taxa` lets through as a filename key, under the species'
+    current name.
 
     v2.4's label set is frozen at its training taxonomy, so 236 of its 6522
     labels now name a species the detector reports under a newer name.
@@ -60,11 +54,7 @@ def _labels() -> set[str]:
     it here too would leave the convention unenforced and shipped assets free
     to drift back into two namesets.
     """
-    keys = set()
-    for line in LABELS.read_text().splitlines():
-        if "_" in line:
-            keys.add(normalize(line.split("_", 1)[0]))
-    return keys
+    return set(taxa.labels())
 
 
 def _base(stem: str) -> str:
@@ -124,14 +114,21 @@ def test_every_detectable_plate_has_a_body_mass():
     missing row costs no crash and no blank frame - the bird is simply drawn at
     35g whatever it really weighs, which for a large one is half the size it
     should be. Membership of the label set is the test: a hybrid or a species
-    v2.4 has no label for can never be detected, so its fallback is unreachable
-    and AVONET has no row for it to find anyway.
+    no model has a label for can never be detected, so its fallback is unreachable.
     """
     with SIZES.open() as handle:
         masses = {normalize(row["scientific_name"]) for row in csv.DictReader(handle)}
     labels = _labels()
     missing = sorted({stem for _plate, stem in _plates() if stem in labels} - masses)
-    assert not missing, "shipped plates with no body mass in bird_sizes.csv:\n" + "\n".join(missing)
+    assert not missing, f"shipped plates with no body mass in {SIZES.name}:\n" + "\n".join(missing)
+
+
+def test_every_species_has_one_body_mass():
+    """`sizes` keeps the last row it reads for a key, so two rows that fold to one
+    species would make its size depend on the file's order."""
+    with SIZES.open() as handle:
+        keys = [normalize(row["scientific_name"]) for row in csv.DictReader(handle)]
+    assert len(keys) == len(set(keys))
 
 
 def test_every_bird_box_names_a_plate_that_exists():
@@ -227,6 +224,42 @@ def test_every_artwork_image_has_attribution():
             if not isinstance(source, str) or not source.strip():
                 missing.append(f"{style.name}/{key}")
     assert not missing, "artwork images without attribution:\n" + "\n".join(missing)
+
+
+def test_every_shipped_perch_names_a_known_region():
+    """An untagged perch, or a misspelt region, drops out of every region quietly."""
+    wrong = []
+    for style in sorted(path for path in IMAGES.iterdir() if path.is_dir()):
+        path = style / MANIFEST
+        listed = json.loads(path.read_text()) if path.exists() else {}
+        for plate in _artwork(style):
+            key = plate.relative_to(style).as_posix()
+            if not key.startswith(f"{PERCHES}/"):
+                continue
+            region = listed.get(key, {}).get("region", "")
+            if region not in PERCH_REGIONS:
+                wrong.append(f"{style.name}/{key}: {region!r}")
+    assert not wrong, "perches without a known region:\n" + "\n".join(wrong)
+
+
+def test_every_shipped_bird_names_a_known_pose():
+    """A pose is chosen by somebody looking at the plate, so nothing can fill a
+    missing one in - and a misspelt one would read as none to whatever places by it."""
+    wrong = []
+    for style in sorted(path for path in IMAGES.iterdir() if path.is_dir()):
+        path = style / MANIFEST
+        listed = json.loads(path.read_text()) if path.exists() else {}
+        for plate in _artwork(style):
+            key = plate.relative_to(style).as_posix()
+            if not key.startswith(f"{BIRDS}/"):
+                continue
+            pose = listed.get(key, {}).get("pose", "")
+            if pose not in POSES:
+                wrong.append(f"{style.name}/{key}: {pose!r}")
+    assert not wrong, (
+        "birds without a known pose - set them with "
+        "`uv run python tools/bird_pose.py --missing`:\n" + "\n".join(wrong)
+    )
 
 
 def test_every_manifest_source_is_named_in_attribution():

@@ -28,6 +28,7 @@ from fugleramme.settings import (
     LOOKBACK_OPTIONS,
     MARGIN_CEILING,
     ROTATIONS,
+    TODAY,
     Settings,
     SettingsStore,
     from_env,
@@ -119,6 +120,19 @@ def test_reload_picks_up_external_edit(tmp_path):
 
     # Simulate a hand edit landing on disk after the store loaded.
     path.write_text(json.dumps({"lookback_hours": 48}))
+    assert store.get().lookback_hours == 48
+
+
+def test_reload_picks_up_an_edit_inside_the_same_clock_tick(tmp_path):
+    """Two writes inside one tick of the filesystem's clock share an mtime, so the
+    mtime alone cannot tell the edit from the save before it."""
+    path = tmp_path / "settings.json"
+    store = SettingsStore(path)
+    store.update(lookback_hours=12)
+    saved = path.stat()
+
+    path.write_text(json.dumps({"lookback_hours": 48}))
+    os.utime(path, ns=(saved.st_atime_ns, saved.st_mtime_ns))
     assert store.get().lookback_hours == 48
 
 
@@ -321,9 +335,23 @@ def test_all_time_is_a_lookback_the_admin_offers(tmp_path):
     assert SettingsStore(path).get().lookback_hours == ALL_TIME
 
 
-def test_all_time_sorts_as_the_longest_window():
+def test_the_windows_sort_as_the_admin_lists_them():
     hours = [h for h, _ in LOOKBACK_OPTIONS]
-    assert sorted(hours, key=lookback_order) == sorted(h for h in hours if h) + [ALL_TIME]
+    assert sorted(hours, key=lookback_order) == hours
+    assert hours[-1] == ALL_TIME
+    assert hours.index(TODAY) == hours.index(24) - 1
+
+
+def test_today_survives_the_form_and_the_file(tmp_path):
+    store = SettingsStore(tmp_path / "settings.json")
+    assert store.update(lookback_hours=str(TODAY)).lookback_hours == TODAY
+    assert json.loads(store.path.read_text())["lookback_hours"] == TODAY
+
+
+def test_today_looks_back_to_midnight():
+    hours = Settings(lookback_hours=TODAY).window_hours()
+    assert 0 < hours <= 25  # a day that falls back an hour is 25 long
+    assert Settings(lookback_hours=12).window_hours() == 12
 
 
 def test_a_window_of_minutes_survives_the_form_and_the_file(tmp_path):
@@ -340,6 +368,9 @@ def test_the_refresh_floor_clamps_to_a_day(tmp_path):
     assert store.update(refresh_minutes="10").refresh_minutes == 10
     assert store.update(refresh_minutes="100000").refresh_minutes == 24 * 60
     assert store.update(refresh_minutes="-5").refresh_minutes == 0
+    assert store.update(poll_seconds="60").poll_seconds == 60
+    assert store.update(poll_seconds="1").poll_seconds == 5
+    assert store.update(poll_seconds="100000").poll_seconds == 3600
 
 
 def test_a_negative_lookback_clamps_to_all_time(tmp_path):
@@ -524,6 +555,8 @@ def test_the_panel_size_follows_the_inky_until_another_is_saved(tmp_path):
 
     path.write_text(json.dumps({"external_panel_size": "7.3"}))
     assert SettingsStore(path).get().external_panel_size == "7.3"
+    path.write_text(json.dumps({"external_panel_size": "7.5"}))
+    assert SettingsStore(path).get().external_panel_size == "7.5"
     for nonsense in ("8", "1600x1200", None, ["13.3"]):
         path.write_text(json.dumps({"external_panel_size": nonsense}))
         assert SettingsStore(path).get().external_panel_size == SAME_AS_INKY
@@ -602,3 +635,10 @@ def test_wifi_setup_is_on_and_the_hotspot_open_unless_set(tmp_path):
 def test_a_hotspot_password_wpa2_would_refuse_is_not_saved(tmp_path, typed, kept):
     store = SettingsStore(tmp_path / "settings.json")
     assert store.update(hotspot_password=typed).hotspot_password == kept
+
+
+def test_perch_regions_keep_the_known_ones_in_list_order(tmp_path):
+    store = SettingsStore(tmp_path / "settings.json")
+    saved = store.update(perch_regions="oceania, atlantis,europe, oceania")
+    assert saved.perch_regions == "europe, oceania"
+    assert store.update(perch_regions=", ").perch_regions == ""

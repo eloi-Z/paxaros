@@ -1,32 +1,25 @@
 # Screens
 
-Fugleramme serves the collage over HTTP, so it can show on more than the e-ink
-panel.
+Fugleramme serves the rendered images over HTTP, so they can show on more than the e-ink panel.
 
 ## Two pictures
 
-The frame draws two pictures of the same birds, with the same mode, style and
-names:
+The frame draws two pictures of the same birds:
 
-- **The panel's page** is what the e-ink panel shows. It is dithered to the
-  panel's six inks, on plain paper, at the panel's own size and **Rotation**.
-  New birds change it at most as often as **Panel refresh** allows, and it
-  stays up while BirdNET-Go is unreachable.
-- **The web page**, at `/collage.png`, is in full colour on textured paper, at
-  the size you pick under **Resolution**. With **Lock to panel** on it has the
-  panel's shape, otherwise its own **Aspect**. It is drawn whenever something
-  asks for it, so new birds show up straight away.
+- **The panel's page** is for the e-ink panel: six colours, at the panel's size and **Rotation**. It changes at most as often as [**Panel refresh**](frame.md#panel-refresh) allows, and stays up while the detectors are unreachable.
+- **The web page**, at `/collage.png`, is for everything else: full colour, textured paper, at the **Resolution** you pick. It is drawn each time a screen asks for it, so **Panel refresh** does not affect it. Its shape is its own **Aspect**, or the panel's with **Lock to panel** on.
 
-The preview on the admin page is the panel's page in full colour, with any
-changes you have not saved yet. Without a panel it shows the web page.
+The preview on the admin page is the panel's page in full colour, with the changes you have not saved yet. Without a panel it is the web page.
 
 ![Overview of different rendering endpoints](assets/screens.svg)
 
-Six ways to show them, easiest first.
+The ways to show them, easiest first.
 
 ## From another device
 
 Open `http://<host>.local:8080/` (or whichever address you have Fugleramme running on) on a phone, tablet or laptop on the same network.
+
+Tap the page or move the mouse and two icons appear. The info icon in the top left lists the birds on the page, how often each was heard and where the artwork came from. The gear in the top right opens the settings.
 
 On a tablet, add the page to the home screen and it opens like an app, with its own icon and no address bar:
 
@@ -35,6 +28,21 @@ On a tablet, add the page to the home screen and it opens like an app, with its 
 
 > [!NOTE]
 > The icon remembers the address it was saved with, so use the hostname, or give the machine running Fugleramme a static IP lease in your router.
+
+## On an e-reader or old browser
+
+An old browser, such as on an e-reader, cannot run the normal page: it stays blank or looks wrong. Open `http://<ip address>:8080/plain` instead. It is only the picture, with no settings button, and it reloads itself every 2 minutes.
+
+![An old Kindle held in a hand, showing a Pied Currawong in greyscale](assets/plain-kindle.jpg)
+
+Contributed by [@fred-dev](https://github.com/fred-dev) and tested on a Kindle (7th generation, firmware 5.12.2.2).
+
+- The browser might not find the frame by hostname, so use the IP address of the machine running Fugleramme.
+- The Kindle's own browser keeps its address bar on screen. To hide it, jailbreak the Kindle and open the page with [fred-dev's fork of WebLaunch](https://github.com/fred-dev/WebLaunch).
+
+Newer Kindles, from 2018 on, are reported to have a newer browser that may show the normal page. (untested)
+
+Tried it on a Kobo, a newer Kindle or another old browser? [Open an issue](https://github.com/arnegiacomo/fugleramme/issues) and tell me how it went!
 
 ## On HDMI, Raspberry Pi OS Desktop
 
@@ -184,7 +192,14 @@ another device to render its content:
 - `/frame.e6` returns a custom image format that's convenient to use with the
   [Seeed Studio 13.3" Spectra 6 panel](https://www.seeedstudio.com/13-3inch-Six-Color-eInk-ePaper-Display-with-1200x1600-Pixels-p-6569.html)
   on a
-  [XIAO EE02](https://www.seeedstudio.com/XIAO-ePaper-Display-Board-ESP32-S3-EE02-p-6639.html).
+  [XIAO EE02](https://www.seeedstudio.com/XIAO-ePaper-Display-Board-ESP32-S3-EE02-p-6639.html),
+  or the
+  [Seeed Studio 7.3" Spectra 6 panel](https://www.seeedstudio.com/7-3inch-Six-Color-eInk-ePaper-Display-with-800x480-Pixels-p-6567.html)
+  on a
+  [XIAO EE04](https://www.seeedstudio.com/XIAO-ePaper-Display-Board-EE04-p-6560.html),
+  or the 7.5" Spectra 6 panel of a
+  [Bigme F7 Pro](https://store.bigme.vip/products/bigme-7-3f7-pro-smart-digital-color-e-ink-photo-frame)
+  photo frame.
 
 > [!IMPORTANT]
 > Like the kiosk, `/frame.e6` and `/frame.png` need no sign-in: anyone who can
@@ -198,6 +213,28 @@ already dithered and rotated as necessary.
 Choose your panel size under **External panel size**. **Rotation**, **Margin** and
 **Panel refresh** all apply to it. Until you choose one, it gets the same as the Inky connected to this frame, or a 13.3" page if there is none.
 
+Every response from `/frame.e6` and `/frame.png`, errors included, has these headers:
+
+| Header | Example | For |
+| --- | --- | --- |
+| `Fugleramme-Rotation` | `90` | The **Rotation**, to draw stuff the right way up |
+| `Fugleramme-Time` | `2026-11-21T22:15:03+01:00` | The frame's local time, e.g. for quiet window |
+
+### Buttons
+
+An external panel's buttons work just like the [frame's own](operations.md#buttons), through a form `POST` to `/press`:
+
+```bash
+curl -X POST http://<host>.local:8080/press -d button=A -d password=<admin password>
+```
+
+- `button` - `A`, `B`, `C` or `D` (there is no 5 second hold for the Wi-Fi setup)
+- `password` - only needed if the admin page requires sign-in
+
+Responses: `204` on success, `400` for an unknown button, `401` for a wrong or missing password, `429` after too many attempts, and `404` if **External e-ink panel** is not enabled.
+
+The password is sent unencrypted over plain HTTP. If the frame is reachable from the internet or an unsafe network, serve it over HTTPS [behind a reverse proxy](operations.md#behind-a-reverse-proxy).
+
 ### Inky example code
 
 [`examples/inky/main.py`](https://github.com/arnegiacomo/fugleramme/blob/main/examples/inky/main.py)
@@ -205,11 +242,7 @@ is a Python program for a Pi with an Inky Impression, acting as a client of a
 remote Fugleramme. It checks `/frame.png` every 5 seconds and downloads it only
 if it has changed. If the frame can't be reached, the panel keeps showing its
 last page. The panel's buttons trigger the corresponding actions on the remote
-frame via the `/press` endpoint.
-
-If the frame requires sign-in for its admin page, `/press` requires the admin
-password too. It is sent with every press over plain HTTP, so if the frame is
-reachable from the internet, put HTTPS in front of it.
+frame via [`/press`](#buttons).
 
 Tick **External e-ink panel** on the frame's admin page and set **External panel size** to match your panel, then on the Pi with the Inky, one command:
 
@@ -224,40 +257,14 @@ Logs: `journalctl -u fugleramme-client -f`
 Contributed by [MT Lewis](https://github.com/mtlewis). Tested on a 13.3"
 panel with a Pi Zero 2 W.
 
-### EE02 example code
+### Other devices
 
-[`examples/ee02/main.py`](https://github.com/arnegiacomo/fugleramme/blob/main/examples/ee02/main.py)
-is a MicroPython program for the XIAO EE02, which runs from a battery and can
-hang anywhere in Wi-Fi range. It wakes for the interval the page's header
-carries in its **Panel refresh** setting. So a 10 minute setting has it fetch
-every 10 minutes, and it never fetches more often than its own 5 minute floor,
-even when **Panel refresh** is off. It downloads the page only if it has
-changed, and redraws the panel only once the download checks out. If something
-goes wrong, it writes an error message on the panel instead.
+Programs for other devices, like a battery-powered XIAO EE02 or EE04 driving an
+e-ink panel, live in [fugleramme/clients](https://github.com/fugleramme/clients).
+They are made and maintained by the community, each with its own install
+instructions. Got Fugleramme running on something new? Add your program there!
 
-1. Install MicroPython on the board (e.g.
-   [for the XIAO EE02](https://micropython.org/download/SEEED_XIAO_ESP32S3/))
-2. Set your Wi-Fi credentials and Fugleramme host in `config.py`. A
-   frame served over HTTPS on port 443 is fetched over TLS.
-3. Upload `main.py`, `boot.py` and `config.py` to the board (e.g. with
-   [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html))
-
-`boot.py` runs on every boot before `main.py`. It is what lets the panel
-update its own program: set `FIRMWARE` in `config.py` to a URL serving the
-panel's latest program (as plain file, no sign-in or redirect), and the panel
-checks it on its wakes. A new program is staged, and after a restart it gets
-one trial wake; if the panel reaches the frame cleanly on it, the update is
-kept, otherwise the board goes back to the program it had before.
-Leave `FIRMWARE` at `None` and nothing is downloaded.
-
-Contributed by [Lorenz Schmid](https://github.com/lorenzschmid). Tested on
-a 13.3" panel with a XIAO EE02.
-
-Much of the program is generic and reusable, but the connection to the 13.3"
-panel and the controller board is specific. Running a smaller panel or another
-board? A program for it, and the packing it needs, would make a welcome
-contribution - see
-[Contributing](https://github.com/arnegiacomo/fugleramme/blob/main/CONTRIBUTING.md).
+![Collage on a framed Spectra 6 13.3" eInk display](assets/spectra-13_3.jpg)
 
 ### E6 file format
 
@@ -280,22 +287,27 @@ pixel data.
 | 4 | 2 | Version, `1` |
 | 6 | 1 | Encoding, `1` (the colour codes below) |
 | 7 | 1 | Poll minutes, from **Panel refresh** |
-| 8 | 2 | Width, `1200` |
-| 10 | 2 | Height, `1600` |
-| 12 | 4 | Length of the pixels, `960000` |
+| 8 | 2 | Width, `1200` on the 13.3", `1024` on the 7.5", `800` on the 7.3" |
+| 10 | 2 | Height, `1600` on the 13.3", `600` on the 7.5", `480` on the 7.3" |
+| 12 | 4 | Length of the pixels, `960000` on the 13.3", `307200` on the 7.5", `192000` on the 7.3" |
 | 16 | 4 | CRC-32 of the pixels |
 
 The pixels are already oriented the way the panel's controllers read them, so
 a client only needs to stream them. Two pixels to a byte, the left one in the
 high half; black `0`, white `1`, yellow `2`, red `3`, blue `5`, green `6`. The
-panel has two controllers, one per half: the first 480000 bytes are the left
-half of every row, top to bottom, for the first controller, and the rest are
-the right halves for the second. With a different Inky connected, the file
-carries that panel's page, which its width and height reveal, so check them.
+13.3" panel has two controllers, one per half: the first 480000 bytes are the
+left half of every row, top to bottom, for the first controller, and the rest
+are the right halves for the second. The 7.3" panel has one, which takes every
+row in turn, top to bottom. The 7.5" panel has two, side by side, each
+512×600: every row in turn, top to bottom, is 256 bytes for the left
+controller followed by 256 bytes for the right. With a different Inky
+connected, the file carries that panel's page, which its width and height
+reveal, so check them.
 
 The response carries an `ETag`; send it back as `If-None-Match` and an
 unchanged page responds with `304` and nothing to download. `404` means the
-setting is off, and `503` that the frame has not drawn a page yet.
+setting is off or the panel size is not 7.3", 7.5" or 13.3", and `503` that
+the frame has not drawn a page yet.
 
 ## As a desktop wallpaper and/or screensaver (MacOs)
 

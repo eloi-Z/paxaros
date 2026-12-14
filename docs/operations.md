@@ -98,6 +98,10 @@ another instance for good, re-run `./install.sh` and answer 2 or 3. It offers to
 the old container and hand the port back, so updates stop pulling an image
  and you stop the running container. Your detections stay in `detector/data` either way. Changing only the address on the admin page leaves the old container running, which is what you want if you plan to point back in the future.
 
+## A detector on a slow or metered connection
+
+By default frame asks the detector for new birds every 5 seconds. Over a slow or metered connection (mobile data or metered plan), set **Detector polling** on the Detector tab to a longer time. This will affect how quickly new birds will appear on-screen.
+
 ## Using BirdWeather instead of BirdNET-Go
 
 The frame can use a public [BirdWeather](https://app.birdweather.com) station
@@ -119,7 +123,7 @@ Only public stations work. The names come in the languages BirdWeather has, see
 
 ## Enabling authentication for the admin page
 
-By default anyone who can reach Fugleramme can change its settings. On the
+By default anyone who can reach Fugleramme can change its settings, so turn this on before the frame is reachable from the internet. On the
 Security tab, tick **Require sign-in for the admin page**, set a password and
 **Save**. The page then asks you to sign in. You stay signed in for a week, and
 changing the password signs everyone out. The kiosk is always public. An
@@ -138,3 +142,28 @@ visitor has the same IP, so a stranger's guesses would block you
 too. Tick **The frame is behind a reverse proxy** and the frame counts per
 visitor again. Leave it off if the frame's own port is open to
 the internet as well: anyone reaching it directly can claim any address.
+
+### Under a path
+
+Fugleramme answers at the root of its address by default. To serve it under a
+path instead, for example `https://example.org/frame/` beside other services on
+the same address, set `FUGLERAMME_BASE_PATH=/frame`. It then answers
+`/frame/...` and, for a proxy that strips the path, plain `/...` too. Your
+sign-in is only sent to `/frame`, not to the other services on that address.
+Using a path that already exists as a route, such as `/admin`, is not supported.
+
+On a Pi, run `sudo systemctl edit fugleramme-frame`, add these lines, then
+restart Fugleramme with `sudo systemctl restart fugleramme-frame`:
+
+```ini
+[Service]
+Environment=FUGLERAMME_BASE_PATH=/frame
+```
+
+In the container, set it as an
+[environment variable](container.md#settings-from-environment-variables).
+
+The setting is kept across updates.
+
+The address must end in a slash: `/frame/`, not `/frame`. If your proxy strips
+the path, set it to redirect `/frame` to `/frame/`.

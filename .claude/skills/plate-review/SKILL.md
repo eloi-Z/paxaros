@@ -47,8 +47,10 @@ paper code.
    and sets the soft edge to the exact halo tone. A faded scan's bird is deepened to match
    the shipped plates; it prints how much (`graded 0%` leaves the cut alone). Hand
    `final.png` to `tools/add_bird.py`, never `cut.png`.
-5. **Add.** `tools/add_bird.py final.png --style classic --key <key> --source <key> --url <plate page> --preview <png>`.
-   Take the key from `fugleramme.names.normalize`, not from the BirdNET label. To replace a
+5. **Add.** `tools/add_bird.py final.png --style classic --key <key> --source <key> --url <plate page> --pose <pose> --preview <png>`.
+   Take the key from `fugleramme.names.normalize`, not from the BirdNET label. The pose is
+   what `final.png` has drawn under the bird - `branch`, `ground`, `flight` or `water` - by
+   the rule in `.agents/artwork.md`; choose it yourself, the tool stops without one. To replace a
    plate, remove the file and add again: the tool gives the first free name. If the manifest
    entry already exists, check `git diff` afterwards and restore it if only the URL changed.
 6. **Review.** List the plates in `<review>/plates.json` (`id`, `name`, `pr`, `plate`, `scan`,
@@ -109,8 +111,12 @@ pixel thresholds; agents burn long runs that way.
 
 ## Repo rules that bite
 
-Keep the whole drawn vignette: every bird on the plate (a second species too), its plants and
-its painted background. Only the page, engraver signatures, plate numbers and sex marks go,
-unless the user asks to drop a busy background. A cut branch ends natural or rounded. Disclose
-any retouching or colour correction in the PR, and any occlusion. PR descriptions stay short,
-with a preview of every bird.
+One species per image: cut a second species out. Keep the whole plate only when the plate's own
+bird cannot come out whole (it then ships under each species' name) or when the birds interact (it
+then ships under the species it is about). Keep the rest of the drawn vignette: birds of the same
+species, the perch, plants, and drawn ground, water, hills and rocks. A plain sky, tint or wash
+behind the bird goes where it comes off without damaging the drawing, and stays where it does not.
+The page, engraver signatures, plate numbers and sex marks go. Add nothing the plate did not have;
+repairing damage follows `CONTRIBUTING.md`. `docs/adding-artwork.md` has the rules as contributors
+read them. A cut branch ends natural or rounded. Disclose any retouching or colour correction in
+the PR, and any occlusion. PR descriptions stay short, with a preview of every bird.

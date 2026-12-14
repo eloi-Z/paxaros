@@ -23,7 +23,7 @@ The hotspot closes and the frame will join the Wi-Fi. When the birds come back o
 and the frame's page is at `http://<host>.local:8080`. If the setup screen comes back
 with *Couldn't join <network>*, join the hotspot again and check the password.
 
-Gifting the frame to someone? Set it up on your own network as usual. In its new home it should begin the setup after a few minutes and these steps are all the new owner needs.
+Gifting the frame to someone? Set it up on your own network as usual, then [prepare it as a gift](gift.md). In its new home it should begin the setup after a few minutes and these steps are all the new owner needs.
 
 > [!NOTE]
 > The setup page is tested on iPhone. It should open the same way on Android - if it
@@ -54,7 +54,7 @@ Untick **Start Wi-Fi setup when the frame is offline** on the System tab. Holdin
 - Only on a Pi, not in the container.
 - The frame needs permission to change the network. If the System tab says it isn't allowed, run the command it shows on the Pi. That is the [install command](install.md#3-install-the-frame), which is safe to rerun.
 
-## Over USB-C (gadget mode)
+## Over USB (gadget mode)
 
 The other way to move the frame to a new network, or onto one you can't reach it over yet.
 

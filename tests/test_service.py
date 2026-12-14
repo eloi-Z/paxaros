@@ -36,12 +36,22 @@ def images(tmp_path):
     return tmp_path / "images"
 
 
+@pytest.fixture(autouse=True)
+def no_wifi_setup():
+    """Where sudo works, as on a CI runner, service.run starts the Wi-Fi thread, and its
+    subprocess calls poll the time.sleep these tests replace."""
+    with patch.object(service, "_wifi_setup", return_value=None):
+        yield
+
+
 def test_the_loop_holds_its_last_page_when_the_detector_goes_away(
     tmp_path, images, detector, monkeypatch, caplog
 ):
     url, httpd = detector(count=40, seed=0)
-    monkeypatch.setattr(api, "_TTL", 0)  # no cached answers to hide the outage behind
     monkeypatch.setattr(api, "_HOLD", 0)
+    # The cache's clock runs with the ticks, so each one asks the detector anew.
+    now = [0.0]
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: now[0]))
     config = Config(
         images_dir=images,
         detector_url=url,
@@ -52,7 +62,8 @@ def test_the_loop_holds_its_last_page_when_the_detector_goes_away(
     )
     ticks: list[bytes] = []
 
-    def sleep(_seconds):
+    def sleep(seconds):
+        now[0] += seconds
         ticks.append(config.output_path.read_bytes())
         if len(ticks) == 1:
             httpd.shutdown()  # BirdNET-Go goes down between two ticks
@@ -367,6 +378,33 @@ def test_with_the_e6_page_on_the_loop_hands_over_a_page_at_the_external_panel_s_
     image, rotation = statuses[0].frame
     assert (image.mode, image.size, rotation) == ("P", hung, 90)
     assert pushed == ([(480, 800)] if inky else [])
+
+
+def test_the_allocator_is_pinned_before_the_web_server_starts(tmp_path, images):
+    """The server's threads are the ones whose freed renders glibc kept, so the pin has
+    to hold before the first of them exists."""
+    config = Config(
+        images_dir=images,
+        detector_url=None,
+        output_path=tmp_path / "frame.png",
+        host="127.0.0.1",
+        port=0,
+        config_path=tmp_path / "settings.json",
+    )
+    order: list[str] = []
+
+    def serve(*_args):
+        order.append("serve")
+        raise _Stop
+
+    with (
+        patch.object(service, "_pin_mmap_threshold", lambda: order.append("pin")),
+        patch.object(service, "serve", serve),
+        pytest.raises(_Stop),
+    ):
+        service.run(config)
+
+    assert "pin" in order[: order.index("serve")]
 
 
 @pytest.mark.parametrize("signal_code", [signal.SIGINT, signal.SIGTERM])
