@@ -86,11 +86,14 @@ TRIES, WINDOW = 5, 15 * 60
 TRACKED = 1000
 
 # Pages of their own, as /<name>.png, for a page shown elsewhere: (mode, lookback
-# hours), whatever is saved. Only the collage reads a lookback. Open like /collage.png.
+# hours), whatever is saved, and always landscape. Only the collage reads a lookback.
+# Open like /collage.png.
 FIXED_PAGES: dict[str, tuple[str, float]] = {
     "lastday": ("collage", 24),
     "last3days": ("collage", 72),
     "lastweek": ("collage", 168),
+    # Past the admin's 30-day ceiling, which only bounds the saved lookback.
+    "last180days": ("collage", 180 * 24),
     "lastheard": ("latest", 24),
     "lastdiscovered": ("arrival", 24),
 }
@@ -496,8 +499,16 @@ def make_handler(
             self._send_cached(last_page, "image/png")
 
         def _fixed_png(self, name: str):
+            # Always landscape, whichever way the kiosk or the panel stands.
             mode, hours = FIXED_PAGES[name]
-            settings = replace(store.get(), mode=mode, lookback_hours=hours)
+            saved = store.get()
+            settings = replace(
+                saved,
+                mode=mode,
+                lookback_hours=hours,
+                web_portrait=False,
+                rotation=0 if saved.rotation % 180 else saved.rotation,
+            )
             self._send_cached(modes.png_bytes(self._context(settings)), "image/png")
 
         def _preview_png(self):

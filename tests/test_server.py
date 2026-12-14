@@ -607,6 +607,7 @@ def test_every_route_is_either_the_kiosk_or_behind_the_password(tmp_path, source
         "/lastday.png",
         "/last3days.png",
         "/lastweek.png",
+        "/last180days.png",
         "/lastheard.png",
         "/lastdiscovered.png",
         "/frame.e6",
@@ -1260,3 +1261,20 @@ def test_the_fixed_pages_render_whatever_mode_is_saved(tmp_path, source):
             status, _, body = _fetch(f"{base}/{name}.png")
             assert status == 200
             assert body.startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    "saved",
+    [Settings(web_lock=False, web_portrait=True), Settings(external_panel=True, rotation=90)],
+)
+def test_the_fixed_pages_are_landscape_on_a_portrait_frame(tmp_path, source, saved):
+    store = SettingsStore(tmp_path / SETTINGS, saved)
+    for base in _serve(tmp_path, source(count=40, seed=0), store=store):
+        assert _portrait(_fetch(base + "/collage.png")[2])
+        for name in server.FIXED_PAGES:
+            assert not _portrait(_fetch(f"{base}/{name}.png")[2]), name
+
+
+def _portrait(png: bytes) -> bool:
+    width, height = Image.open(io.BytesIO(png)).size
+    return height > width
