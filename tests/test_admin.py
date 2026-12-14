@@ -85,7 +85,7 @@ def test_every_asset_the_page_links_is_one_the_server_serves(tmp_path, source):
         urlsplit(urljoin("http://frame/admin", ref)).path
         for ref in re.findall(r'(?:href|src)="((?!#|https?:)[^"?]*)', page)
     }
-    windows = {f"/{name}.png" for name in server.WINDOW_PAGES}
+    windows = {f"/{name}.png" for name in server.FIXED_PAGES}
     assert linked - windows == {"/", "/admin.css", "/admin/main.js", "/favicon.png", "/collage.png"}
     assert windows <= linked
     assert linked - windows - {"/collage.png"} <= set(server.FILES)

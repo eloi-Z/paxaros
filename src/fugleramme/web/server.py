@@ -85,9 +85,15 @@ TRIES, WINDOW = 5, 15 * 60
 # stranger writes, so the table needs a ceiling.
 TRACKED = 1000
 
-# The collage over a fixed lookback, as /<name>.png, for a page shown elsewhere
-# that wants a window of its own. Open like /collage.png.
-WINDOW_PAGES = {"lastday": 24, "last3days": 72, "lastweek": 168}
+# Pages of their own, as /<name>.png, for a page shown elsewhere: (mode, lookback
+# hours), whatever is saved. Only the collage reads a lookback. Open like /collage.png.
+FIXED_PAGES: dict[str, tuple[str, float]] = {
+    "lastday": ("collage", 24),
+    "last3days": ("collage", 72),
+    "lastweek": ("collage", 168),
+    "lastheard": ("latest", 24),
+    "lastdiscovered": ("arrival", 24),
+}
 
 MAX_BODY = 1024 * 1024  # what BirdNET-Go's API takes; a settings form is bytes
 
@@ -489,9 +495,9 @@ def make_handler(
                 note(f"Detector unavailable, serving the last kiosk page ({exc})", True)
             self._send_cached(last_page, "image/png")
 
-        def _window_png(self, hours: int):
-            # The collage over a fixed window, whatever the frame's own mode and lookback.
-            settings = replace(store.get(), mode="collage", lookback_hours=hours)
+        def _fixed_png(self, name: str):
+            mode, hours = FIXED_PAGES[name]
+            settings = replace(store.get(), mode=mode, lookback_hours=hours)
             self._send_cached(modes.png_bytes(self._context(settings)), "image/png")
 
         def _preview_png(self):
@@ -679,8 +685,8 @@ def make_handler(
         ROUTES: ClassVar[dict] = {
             "/collage.png": _page_png,
             **{
-                f"/{name}.png": lambda self, hours=hours: self._window_png(hours)
-                for name, hours in WINDOW_PAGES.items()
+                f"/{name}.png": lambda self, name=name: self._fixed_png(name)
+                for name in FIXED_PAGES
             },
             "/frame.e6": _e6,
             "/frame.png": _frame_png,

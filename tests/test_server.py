@@ -607,6 +607,8 @@ def test_every_route_is_either_the_kiosk_or_behind_the_password(tmp_path, source
         "/lastday.png",
         "/last3days.png",
         "/lastweek.png",
+        "/lastheard.png",
+        "/lastdiscovered.png",
         "/frame.e6",
         "/frame.png",
         "/state",
@@ -1251,10 +1253,10 @@ def test_no_page_script_or_manifest_names_a_path_from_the_root():
     assert [f.name for f in files if absolute.search(f.read_text())] == []
 
 
-def test_the_window_pages_render_whatever_mode_is_saved(tmp_path, source):
-    store = SettingsStore(tmp_path / SETTINGS, Settings(mode="latest", lookback_hours=1))
+def test_the_fixed_pages_render_whatever_mode_is_saved(tmp_path, source):
+    store = SettingsStore(tmp_path / SETTINGS, Settings(mode="interactive", lookback_hours=1))
     for base in _serve(tmp_path, source(count=40, seed=0), store=store):
-        for name in server.WINDOW_PAGES:
+        for name in server.FIXED_PAGES:
             status, _, body = _fetch(f"{base}/{name}.png")
             assert status == 200
             assert body.startswith(b"\x89PNG")
