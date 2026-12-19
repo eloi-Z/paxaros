@@ -146,11 +146,15 @@ def test_an_unknown_route_is_a_404(frame):
     assert _fetch(frame + "/nope")[0] == 404
 
 
-def test_kiosk_uses_bird_markers_and_the_info_button_is_right_of_the_gear():
+def test_kiosk_keeps_its_controls_in_the_top_bar_and_uses_bird_markers():
     html = (server.STATIC_DIR / "kiosk.html").read_text()
-    assert 'id="settings-wrap"' in html
+    assert 'id="bar"' not in html and "inset: auto 0 0" not in html
+    controls = html[html.index('<div id="controls">') : html.index('<div id="about"')]
+    assert (
+        controls.index('id="info"') < controls.index('id="views"') < controls.index('id="settings"')
+    )
+    assert 'id="picker"' in html and 'id="mode-controls"' in html
     assert 'id="bird-markers"' in html
-    assert "inset: auto 0 0" in html
     assert "marker.dataset.width" in html
     assert "marker.dataset.height" in html
     assert 'marker.className = "bird-marker"' in html

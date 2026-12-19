@@ -41,7 +41,7 @@
   p a { color: inherit; }
   /* A video player's chrome: shown by a tap or a moving mouse, so the page at rest is only the picture. */
   #controls {
-    position: fixed; inset: 0 0 auto; height: 6rem; display: flex; justify-content: space-between; align-items: flex-start;
+    position: fixed; inset: 0 0 auto; height: 6rem; display: flex; justify-content: flex-start; align-items: flex-start;
     padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) 0 calc(8px + env(safe-area-inset-left, 0px));
     opacity: 0; transition: opacity 0.3s; pointer-events: none;
   }
@@ -53,12 +53,16 @@
     color: #5c5a54; filter: drop-shadow(0 0 3px #f2ede2); cursor: pointer;
   }
   #controls svg { width: 26px; height: 26px; }
+  #controls > #settings { margin-left: auto; }
+  /* display: grid above would beat the attribute. */
+  #controls > #views[hidden] { display: none; }
+  #controls > #views.on { background: rgba(92, 90, 84, 0.15); border-radius: 50%; }
   #controls > :focus-visible { outline: 2px solid #5c5a54; border-radius: 50%; }
   /* Nothing to tell about a page that is not up yet. */
   #collage[hidden] ~ #controls #info { visibility: hidden; }
-  /* Hidden until /info answers, so a failed fetch opens nothing. */
-  #about { display: none; }
-  .open #about:not([hidden]) {
+  /* #about stays hidden until /info answers, so a failed fetch opens nothing. */
+  .panel { display: none; }
+  [data-panel="info"] #about:not([hidden]), [data-panel="views"] #picker {
     display: flex; flex-direction: column; position: fixed; box-sizing: border-box; overflow: hidden;
     top: calc(56px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px));
     /* A percentage, not vh: on a phone vh counts the height under the browser's toolbar.
@@ -70,15 +74,17 @@
     font: 14px/1.3 system-ui, sans-serif; color: #33312c;
   }
   /* The list fades out at an edge it runs on past, so it reads as scrollable. */
-  #about > div {
+  .panel > div {
     min-height: 0; overflow: auto; padding: 14px 16px 12px;
     -webkit-mask-image: linear-gradient(var(--above, #000), #000 32px, #000 calc(100% - 32px), var(--below, #000));
     mask-image: linear-gradient(var(--above, #000), #000 32px, #000 calc(100% - 32px), var(--below, #000));
   }
-  #about > .above { --above: transparent; }
-  #about > .below { --below: transparent; }
+  .panel > .above { --above: transparent; }
+  .panel > .below { --below: transparent; }
   @media (max-width: 600px) {
-    .open #about:not([hidden]) { right: calc(12px + env(safe-area-inset-right, 0px)); width: auto; max-width: none; }
+    [data-panel="info"] #about:not([hidden]), [data-panel="views"] #picker {
+      right: calc(12px + env(safe-area-inset-right, 0px)); width: auto; max-width: none;
+    }
   }
   #about h2 { font: inherit; font-weight: 600; margin: 0 0 10px; }
   #about h2 span { font-weight: 400; color: #5c5a54; }
@@ -97,50 +103,18 @@
   #about footer { margin-top: 10px; font-size: 12px; }
   #about a { color: #8a8578; text-underline-offset: 2px; }
   #about a:hover { color: #33312c; }
-  #bar {
-    position: fixed; inset: auto 0 0; min-height: calc(60px + env(safe-area-inset-bottom, 0px));
-    display: flex; justify-content: center; align-items: center;
-    padding: 8px calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
-    background: rgba(242, 237, 226, 0.94); border-top: 1px solid rgba(92, 90, 84, 0.18);
-    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  #picker h2 { font: inherit; font-weight: 600; margin: 0 0 10px; }
+  #picker > div > * + * { margin-top: 6px; }
+  #mode-controls { display: none; flex-direction: column; gap: 6px; }
+  #mode-controls.visible { display: flex; }
+  .mode-button, #bird-info-button {
+    padding: 8px 10px; border: 1px solid #dcd6c8; border-radius: 8px; background: transparent;
+    color: #33312c; font: inherit; text-align: left; cursor: pointer;
   }
-  .awake #bar, #bar:focus-within { opacity: 1; }
-  #settings-wrap {
-    width: min(100%, 34rem); display: flex; flex-direction: row; justify-content: center; align-items: center;
-    flex-wrap: wrap; gap: 0.35rem; pointer-events: auto;
-  }
-  #mode-controls {
-    display: none; align-items: center; gap: 0.25rem;
-  }
-  #mode-controls.visible { display: flex; flex: 1 1 0; }
-  /* No min-width: one would let a button shrink below its longest word, which then spills out. */
-  .mode-button {
-    height: 48px; padding: 0 0.55rem; border: 0; border-radius: 6px;
-    background: rgba(242, 237, 226, 0.92); color: #5c5a54;
-    box-shadow: 0 0 3px rgba(92, 90, 84, 0.18);
-    font: 0.75rem/1 system-ui, sans-serif; cursor: pointer;
-  }
-  .mode-button.active { background: #5c5a54; color: #f2ede2; }
-  @media (max-width: 380px) {
-    #bar { padding-inline: 4px; }
-    #settings-wrap { gap: 0.2rem; }
-    #bird-info-button { height: 44px; }
-    #bird-info-button { min-width: 44px; padding-inline: 0.45rem; }
-    .mode-button { height: 44px; padding-inline: 0.3rem; font-size: 0.68rem; }
-  }
-  .mode-button:focus-visible { outline: 2px solid #5c5a54; outline-offset: 2px; }
-  #bird-info-button {
-    display: none; height: 48px; min-width: 48px; padding: 0 0.7rem; border: 0; border-radius: 6px;
-    background: rgba(242, 237, 226, 0.92); color: #5c5a54; font: 0.75rem/1 system-ui, sans-serif;
-  }
+  .mode-button.active, #bird-info-button.active { background: #5c5a54; border-color: #5c5a54; color: #f8f4ea; }
+  .mode-button:focus-visible, #bird-info-button:focus-visible { outline: 2px solid #5c5a54; outline-offset: 2px; }
+  #bird-info-button { display: none; width: 100%; }
   #bird-info-button.visible { display: block; }
-  #bird-info-button.active { background: #5c5a54; color: #f2ede2; }
-  /* A line of its own above the buttons: in the row it squeezes them past their labels on a phone. */
-  #bird-info-hint {
-    display: none; order: -1; flex-basis: 100%; text-align: center;
-    color: #5c5a54; font: 0.72rem/1.2 system-ui, sans-serif;
-  }
-  #bird-info-hint.visible { display: block; }
   #bird-markers {
     position: fixed; z-index: 3; display: none; gap: 0.25rem;
     justify-content: center; pointer-events: none;
@@ -167,7 +141,7 @@
   #bird-info h2 { margin: 0; font: 700 1.15rem/1.3 Georgia, serif; }
   #bird-info button { border: 0; background: transparent; color: #5c5a54; cursor: pointer; }
   #bird-info-detail { margin-top: 0.8rem; line-height: 1.5; }
-  @media (prefers-reduced-motion: reduce) { #controls, #bar { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #controls { transition: none; } }
 </style>
 </head>
 <body>
@@ -183,23 +157,25 @@
     <!-- Lucide's "info" icon (ISC licence) -->
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
   </button>
+  <button id="views" aria-label="Vistas" title="Vistas" aria-controls="picker" aria-expanded="false" hidden>
+    <!-- Lucide's "layers" icon (ISC licence) -->
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+  </button>
   <a id="settings" href="admin" aria-label="Settings" title="Settings">
     <!-- Lucide's "settings" icon (ISC licence) -->
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
   </a>
 </div>
-<div id="about" hidden><div></div></div>
-<div id="bar">
-  <div id="settings-wrap">
-    <button id="bird-info-button" type="button" aria-label="Species information" title="Species information">Info</button>
-    <span id="bird-info-hint">Toca un paxaro para ver a súa información</span>
-    <div id="mode-controls" aria-label="Page mode">
-      <button class="mode-button" type="button" data-mode="collage">Compo&shy;sición</button>
-      <button class="mode-button" type="button" data-mode="latest">Último detectado</button>
-      <button class="mode-button" type="button" data-mode="arrival">Última especie descoberta</button>
-    </div>
+<div id="about" class="panel" hidden><div></div></div>
+<div id="picker" class="panel"><div>
+  <h2>Vistas</h2>
+  <div id="mode-controls" aria-label="Vista da páxina">
+    <button class="mode-button" type="button" data-mode="collage">Composición</button>
+    <button class="mode-button" type="button" data-mode="latest">Último detectado</button>
+    <button class="mode-button" type="button" data-mode="arrival">Última especie descoberta</button>
   </div>
-</div>
+  <button id="bird-info-button" type="button" aria-pressed="false">Información ao tocar un paxaro</button>
+</div></div>
 <div id="bird-markers" aria-label="Species information markers"></div>
 <dialog id="bird-info">
   <header><h2>Información das especies</h2><button id="bird-info-close" type="button" aria-label="Close">Pechar</button></header>
@@ -219,13 +195,14 @@
   const over = document.getElementById("over");
   const waiting = document.getElementById("waiting");
   const birdInfoButton = document.getElementById("bird-info-button");
-  const birdInfoHint = document.getElementById("bird-info-hint");
+  const views = document.getElementById("views");
   const birdInfo = document.getElementById("bird-info");
   const birdMarkers = document.getElementById("bird-markers");
   const birdInfoDetail = document.getElementById("bird-info-detail");
   let lookbackHours = 24;
   let showBirdInfo = true;
   let birdInfoMode = false;
+  let shown = null;  // the open panel: "info", "views" or null
   let birdSubjects = [];
   const periodText = (hours) => {
     if (hours === 0) return "en todo o tempo";
@@ -270,7 +247,10 @@
     });
   };
   const syncModeControls = () => {
-    modeControls.classList.toggle("visible", kioskMode === "interactive");
+    const interactive = kioskMode === "interactive";
+    views.hidden = !(interactive || showBirdInfo);
+    if (views.hidden && shown === "views") open(null);
+    modeControls.classList.toggle("visible", interactive);
     modeControls.querySelectorAll(".mode-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.mode === interactiveModes[interactiveIndex]);
     });
@@ -352,9 +332,11 @@
   birdInfoButton.addEventListener("click", async () => {
     birdInfoMode = !birdInfoMode;
     birdInfoButton.classList.toggle("active", birdInfoMode);
-    birdInfoHint.classList.toggle("visible", birdInfoMode);
+    birdInfoButton.setAttribute("aria-pressed", birdInfoMode);
+    views.classList.toggle("on", birdInfoMode);
     birdMarkers.classList.toggle("visible", birdInfoMode);
     if (!birdInfoMode) return;
+    open(null);  // the panel would cover the birds
     try {
       const answer = await fetch("subjects", {cache: "no-store"});
       const data = await answer.json();
@@ -444,22 +426,27 @@
     } catch (e) {}
   };
   // The panel stays up until it is closed, and holds the controls up with it.
-  const open = (yes) => {
-    root.classList.toggle("open", yes);
-    info.setAttribute("aria-expanded", yes);
-    if (!yes) return wake();
+  const open = (panel) => {
+    shown = panel;
+    root.classList.toggle("open", panel !== null);
+    if (panel) root.dataset.panel = panel; else delete root.dataset.panel;
+    info.setAttribute("aria-expanded", panel === "info");
+    views.setAttribute("aria-expanded", panel === "views");
+    if (!panel) return wake();
+    if (panel !== "info") return;
     edges();
     tell();
   };
-  info.onclick = () => open(!root.classList.contains("open"));
+  info.onclick = () => open(shown === "info" ? null : "info");
+  views.onclick = () => open(shown === "views" ? null : "views");
   // Escape closes the species dialog first, and leaves the panel behind it up.
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !birdInfo.open) open(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !birdInfo.open) open(null); });
   // A mouse wakes the controls while it moves; a tap toggles them, as in a photo viewer.
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") wake(); });
   addEventListener("pointerdown", (e) => {
-    if (e.target.closest("#info")) return;
-    if (root.classList.contains("open")) { if (!e.target.closest("#about, #bird-info")) open(false); return; }
-    if (e.target.closest("#bar, #bird-markers, #bird-info")) return;
+    if (e.target.closest("#info, #views")) return;
+    if (shown) { if (!e.target.closest("#about, #picker, #bird-info")) open(null); return; }
+    if (e.target.closest("#bird-markers, #bird-info")) return;
     if (e.pointerType === "mouse" || !root.classList.contains("awake")) return wake();
     if (!e.target.closest("#settings")) sleep();
   });
@@ -474,7 +461,8 @@
       if (!showBirdInfo && birdInfoMode) {
         birdInfoMode = false;
         birdInfoButton.classList.remove("active");
-        birdInfoHint.classList.remove("visible");
+        birdInfoButton.setAttribute("aria-pressed", "false");
+        views.classList.remove("on");
         birdMarkers.classList.remove("visible");
       }
       loadingMessage();
@@ -487,7 +475,7 @@
         const mode = kioskMode === "interactive" ? interactiveModes[interactiveIndex] : "";
         const query = mode ? "?mode=" + encodeURIComponent(mode) + "&" : "?";
         next.src = "collage.png" + query + "v=" + encodeURIComponent(token);
-        if (root.classList.contains("open")) tell();
+        if (shown === "info") tell();
       }
     } catch (e) {}  // transient: retry next tick
     setTimeout(tick, DELAY);
