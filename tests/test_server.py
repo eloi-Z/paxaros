@@ -667,8 +667,8 @@ def test_the_info_panel_lists_the_birds_on_the_page_most_heard_first(tmp_path, s
     rows = _heard("Parus major", "Turdus merula", "Corvus cornix", "Turdus merula")
     for base in _serve(tmp_path, source(rows=rows)):
         html = _fetch(base + "/info")[2].decode()
-        assert "<h2>2 birds heard in the last 24 hours</h2>" in html
-        assert re.findall(r"<tr><td>(.+?)</td><td>.+?</td><td>(\d+)</td></tr>", html) == [
+        assert "<h2>2 paxaros oídos nas últimas 24 horas</h2>" in html
+        assert re.findall(r"<tr><td>(.+?)</td><td>.+?</td><td>(\d+)</td>", html) == [
             ("Turdus merula", "2"),
             ("Parus major", "1"),
         ]
@@ -683,16 +683,16 @@ def test_the_info_panel_of_an_empty_page_credits_its_perch(tmp_path, source):
     (perches.parent / "manifest.json").write_text(json.dumps({"perches/oak-shoot.png": plate}))
     for base in _serve(tmp_path, source(rows=[])):
         html = _fetch(base + "/info")[2].decode()
-        assert "<h2>No birds heard in the last 24 hours</h2>" in html
+        assert "<h2>Ningún paxaro oído nas últimas 24 horas</h2>" in html
         link = '<a href="https://example.org/oak" target="_blank" rel="noopener">Palmstruch</a>'
-        assert f"<p>Artwork by {link}</p>" in html
+        assert f"<p>Ilustración de {link}</p>" in html
 
 
 @pytest.mark.parametrize(
     ("mode", "lines"),
     [
-        ("latest", ("The bird heard most recently", "<p>Heard ")),
-        ("arrival", ("The newest bird at this station", " species heard here</p>")),
+        ("latest", ("O paxaro oído máis recentemente", "<p>Oído ")),
+        ("arrival", ("A última especie descoberta nesta estación", "ª especie oída aquí</p>")),
     ],
 )
 def test_the_info_panel_of_a_single_bird_page_is_about_that_bird(tmp_path, source, mode, lines):
@@ -701,14 +701,32 @@ def test_the_info_panel_of_a_single_bird_page_is_about_that_bird(tmp_path, sourc
         html = _fetch(base + "/info")[2].decode()
         assert re.search(r"<h2>(Parus major|Turdus merula)</h2>", html)
         assert all(line in html for line in lines)
-        assert "<p>Artwork by Classic</p>" in html and "<table>" not in html
+        assert "<p>Ilustración de Classic</p>" in html and "<table>" not in html
+        assert re.search(r'<button type="button" class="more" data-species="[A-Z]', html)
 
 
 def test_the_info_panel_names_the_ranking_once_the_limit_is_reached(tmp_path, source):
     store = SettingsStore(tmp_path / SETTINGS, Settings(species_limit=1))
     for base in _serve(tmp_path, source(count=40, seed=0), store=store):
         html = _fetch(base + "/info")[2].decode()
-        assert "<h2>1 bird heard in the last 24 hours <span>(the most heard)</span></h2>" in html
+        assert "<h2>1 paxaro oído nas últimas 24 horas <span>(os máis oídos)</span></h2>" in html
+
+
+def test_every_bird_in_the_info_panel_opens_its_species_information(tmp_path, source):
+    rows = _heard("Parus major", "Turdus merula")
+    for base in _serve(tmp_path, source(rows=rows)):
+        html = _fetch(base + "/info")[2].decode()
+        assert re.findall(r'class="more" data-species="([^"]+)">máis info</button>', html) == [
+            "Parus major",
+            "Turdus merula",
+        ]
+
+
+def test_the_info_panel_has_no_more_info_buttons_with_species_information_off(tmp_path, source):
+    store = SettingsStore(tmp_path / SETTINGS, Settings(show_bird_info=False))
+    for base in _serve(tmp_path, source(rows=_heard("Parus major")), store=store):
+        html = _fetch(base + "/info")[2].decode()
+        assert "<table>" in html and "máis info" not in html
 
 
 def test_every_icon_in_the_manifest_has_its_declared_size(locked):

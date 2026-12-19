@@ -87,7 +87,13 @@
   #about th { font-weight: 400; font-size: 11.5px; color: #8a8578; text-align: left; padding: 0 0 4px; }
   #about td { padding: 4px 0; border-top: 1px solid #dcd6c8; }
   #about td:nth-child(2), #about th:nth-child(2) { padding-left: 12px; white-space: nowrap; font-size: 13px; }
-  #about td:last-child, #about th:last-child { padding-left: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  #about td:nth-child(3), #about th:nth-child(3) { padding-left: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  #about td:nth-child(4), #about th:nth-child(4) { padding-left: 12px; text-align: right; white-space: nowrap; }
+  #about .more {
+    font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #dcd6c8; border-radius: 6px;
+    background: transparent; color: #5c5a54; cursor: pointer;
+  }
+  #about .more:hover { color: #33312c; border-color: #8a8578; }
   #about footer { margin-top: 10px; font-size: 12px; }
   #about a { color: #8a8578; text-underline-offset: 2px; }
   #about a:hover { color: #33312c; }
@@ -420,6 +426,13 @@
     list.classList.toggle("below", list.scrollTop + list.clientHeight < list.scrollHeight - 1);
   };
   list.onscroll = edges;
+  // The panel's own "máis info" buttons open the species dialog, as a tap on a bird does.
+  list.addEventListener("click", (e) => {
+    const more = e.target.closest("button[data-species]");
+    if (!more) return;
+    if (!birdInfo.open) birdInfo.showModal();
+    showSpeciesInfo(more.dataset.species);
+  });
   addEventListener("resize", edges);
   const tell = async () => {
     try {
@@ -439,12 +452,13 @@
     tell();
   };
   info.onclick = () => open(!root.classList.contains("open"));
-  addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
+  // Escape closes the species dialog first, and leaves the panel behind it up.
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !birdInfo.open) open(false); });
   // A mouse wakes the controls while it moves; a tap toggles them, as in a photo viewer.
   addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") wake(); });
   addEventListener("pointerdown", (e) => {
     if (e.target.closest("#info")) return;
-    if (root.classList.contains("open")) { if (!e.target.closest("#about")) open(false); return; }
+    if (root.classList.contains("open")) { if (!e.target.closest("#about, #bird-info")) open(false); return; }
     if (e.target.closest("#bar, #bird-markers, #bird-info")) return;
     if (e.pointerType === "mouse" || !root.classList.contains("awake")) return wake();
     if (!e.target.closest("#settings")) sleep();

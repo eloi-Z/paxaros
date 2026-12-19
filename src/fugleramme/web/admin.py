@@ -51,7 +51,16 @@ from ..names import (
     perches_for,
     source_of,
 )
-from ..render.collage import KEY_LIMIT, NO_LIMIT, RANKINGS, by_species
+from ..render.collage import (
+    KEY_LIMIT,
+    NO_LIMIT,
+    RANK_LAST_HEARD,
+    RANK_MOST_HEARD,
+    RANK_RAREST,
+    RANK_RAREST_EVER,
+    RANKINGS,
+    by_species,
+)
 from ..render.fonts import FONTS, LABEL_SIZES, face, load, needs_shaping
 from ..render.packing import LAYOUTS
 from ..settings import (
@@ -276,18 +285,34 @@ def perch_credit(ctx: modes.Context) -> tuple[str, str] | None:
 TERMS = {"classic": "CC BY-SA 4.0"}
 
 
+# The info panel is in Galician: these are its words for the collage's window as a
+# heading ends, and for the ranking once the limit is reached.
+_WINDOWS = {
+    TODAY: "hoxe",
+    ALL_TIME: "ata agora",
+    0.25: "nos últimos 15 minutos",
+    0.5: "nos últimos 30 minutos",
+    1: "na última hora",
+    72: "nos últimos 3 días",
+    168: "na última semana",
+    720: "nos últimos 30 días",
+}
+
+_RANKED = {
+    RANK_MOST_HEARD: "os máis oídos",
+    RANK_RAREST: "os máis raros da xanela",
+    RANK_RAREST_EVER: "os máis raros de sempre",
+    RANK_LAST_HEARD: "os últimos oídos",
+}
+
+
 def _window(hours: float) -> str:
-    """The collage's window as a heading ends: "in the last 24 hours"."""
-    if hours == TODAY:
-        return "today"
-    if hours == ALL_TIME:
-        return "so far"
-    return f"in the {dict(LOOKBACK_OPTIONS).get(hours, f'last {hours:g} hours').lower()}"
+    """The collage's window as a heading ends: "nas últimas 24 horas"."""
+    return _WINDOWS.get(hours, f"nas últimas {hours:g} horas")
 
 
 def _ordinal(n: int) -> str:
-    suffix = "th" if 10 < n % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
+    return f"{n}ª"
 
 
 def _latest_number(ctx: modes.Context) -> str:
@@ -295,18 +320,18 @@ def _latest_number(ctx: modes.Context) -> str:
     if held is None:
         return ""
     _name, since, calls = held
-    return f"Heard {'once' if calls == 1 else f'{calls} times'} since {ctx.namer.moment(since)}"
+    return f"Oído {'unha vez' if calls == 1 else f'{calls} veces'} desde {ctx.namer.moment(since)}"
 
 
 def _arrival_number(ctx: modes.Context) -> str:
     place = modes.arrival_place(ctx)
-    return f"The {_ordinal(place)} species heard here" if place else ""
+    return f"A {_ordinal(place)} especie oída aquí" if place else ""
 
 
 # A single-bird mode in two lines: what it shows, and one number about the bird.
 ABOUT = {
-    "latest": ("The bird heard most recently", _latest_number),
-    "arrival": ("The newest bird at this station", _arrival_number),
+    "latest": ("O paxaro oído máis recentemente", _latest_number),
+    "arrival": ("A última especie descoberta nesta estación", _arrival_number),
 }
 
 
@@ -315,10 +340,12 @@ def info(ctx: modes.Context, settings: Settings) -> str:
     and how the page chose them. It is open to anyone the page is, so it says
     nothing of the detector."""
     drawn = [(name, source, url) for name, source, url in subjects(ctx) if source is not None]
+    # Each bird's button opens the species dialog, which the setting switches off.
+    more = settings.show_bird_info
     terms = None
     if ctx.style in TERMS:
         terms = (
-            f"{_display_name(ctx.style)} artwork, {TERMS[ctx.style]}",
+            f"Ilustracións {_display_name(ctx.style)}, {TERMS[ctx.style]}",
             f"{REPO_HTTPS_URL.removesuffix('.git')}/blob/main/assets/artwork/{ctx.style}/ATTRIBUTION.md",
         )
     if not modes.mode_of(ctx.mode).windowed:
@@ -328,21 +355,22 @@ def info(ctx: modes.Context, settings: Settings) -> str:
         name, source, url = drawn[0]
         label = ctx.namer.parts(name)[0]
         credit = (_display_name(source), url)
-        return str(_ROWS.info(label, "", [what, number(ctx)], [], credit, terms))
+        return str(_ROWS.info(label, "", [what, number(ctx)], [], credit, terms, name, more))
     heard = by_species(ctx.source.species_since(ctx.lookback_hours))
     rows = sorted(
         (
-            (ctx.namer.parts(name)[0], _display_name(source), url, heard.get(name, 0))
+            (ctx.namer.parts(name)[0], _display_name(source), url, heard.get(name, 0), name)
             for name, source, url in drawn
         ),
         key=lambda row: (-row[3], row[0]),
     )
-    count = f"{len(rows)} bird{'' if len(rows) == 1 else 's'}" if rows else "No birds"
-    heading = f"{count} heard {_window(settings.lookback_hours)}"
+    count = f"{len(rows)} paxaro{'' if len(rows) == 1 else 's'}" if rows else "Ningún paxaro"
+    heading = f"{count} {'oído' if len(rows) < 2 else 'oídos'} {_window(settings.lookback_hours)}"
     # Only a limit that is reached says anything about the page.
     full = ctx.species_limit != NO_LIMIT and len(rows) >= ctx.species_limit
-    ranked = RANKINGS[ctx.ranking].lower() if full else ""
-    return str(_ROWS.info(heading, ranked, [], rows, None if rows else perch_credit(ctx), terms))
+    ranked = _RANKED[ctx.ranking] if full else ""
+    perch = None if rows else perch_credit(ctx)
+    return str(_ROWS.info(heading, ranked, [], rows, perch, terms, "", more))
 
 
 def missing(ctx: modes.Context) -> list[tuple[str, int]]:
